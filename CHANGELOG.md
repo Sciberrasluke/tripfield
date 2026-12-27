@@ -2,6 +2,13 @@
 
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
+## v2.45.0 (28 December 2026)
+
+- Added three static, JavaScript-free guide pages: `/how-it-works`, `/uber-trip-art` and `/bolt-trip-art`. Each has its own title, description, canonical URL, Open Graph and Twitter metadata, JSON-LD `WebPage` + `BreadcrumbList`, a contents list, internal links and synthetic-sample artwork.
+- Added `/guides.css` and three page hero images plus the six-view and data-flow plates under `public/guides/`.
+- Wired the pages into `_redirects` (extensionless and trailing-slash paths), `_headers` cache rules, `sitemap.xml`, `llms.txt`, the no-JavaScript fallback, the privacy footer and the live verification script.
+- No app JavaScript changes; the privacy model and CSP are unchanged.
+
 ## v2.44.0 (28 December 2026)
 
 - Added Instagram and GitHub links across the public pages: an Elsewhere section in the More sheet, links in the landing footer, links in the no-JavaScript fallback and privacy page footer, profile links in `llms.txt`, and identity links in the Person structured data.

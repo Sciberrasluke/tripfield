@@ -18,7 +18,7 @@ Thanks for helping. TRIPFIELD is a privacy-first, browser-only artwork; correctn
 6. **Palette lives in `src/styles/tokens.css`.** Do not hardcode colours in components; keep WebGL `uInk`/`uAcid`/clear colour in sync.
 7. **Module boundaries:** `data`/`share` never import `render`/`audio`/`ui`; `ui` never imports `three`; pure logic goes in helpers, not `actions.ts`. Aim for ≤300 lines; exceptions are documented in the plan §2.
 8. **No `console.*` in `src/`.** Warnings stay in `LoadResult.warnings`.
-9. **No frameworks/rewrites:** plain TypeScript + DOM + Three.js + native Web Audio; one app page (plus the static JS-free privacy page), one entry bundle plus on-demand local chunks, no router.
+9. **No frameworks/rewrites:** plain TypeScript + DOM + Three.js + native Web Audio; one app page (plus static JS-free privacy and guide pages), one entry bundle plus on-demand local chunks, no router.
 
 ## Workflow
 

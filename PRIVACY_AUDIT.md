@@ -12,7 +12,7 @@ This document maps TRIPFIELD's privacy claims to code, tests and things a visito
 | Cloudflare's analytics beacon is the only extra script, and receives no trip data | `public/_headers` and `scripts/csp.mjs` allow only `https://static.cloudflareinsights.com` plus same-origin `/cdn-cgi/rum`; no analytics code exists in `src/` | `npx vitest run tests/smoke.test.ts tests/privacy-scan.test.ts`; inspect the built `dist/_headers`; `npm run verify:live` |
 | Untrusted files are bounded before parsing | `src/data/limits.ts`, `src/data/unzip.ts`, `src/data/csv.ts`, `src/data/upload.worker.ts` | `npx vitest run tests/csv-guard.test.ts tests/data.edge.test.ts tests/resilience.test.ts` |
 | Saved images and videos are opt-in and carry no added metadata | `src/render/exportPng.ts`, `src/render/exportVideo.ts`, `src/render/hdrMp4.ts`; MP4 timestamps are zeroed | `npx vitest run tests/video.test.ts tests/hdr.test.ts tests/export.test.ts`; `e2e/export.spec.ts`; `e2e/privacy.spec.ts` |
-| The privacy page is static and JavaScript-free | `public/privacy.html` contains no `<script>`, inline style or event handler | `npx vitest run tests/privacy.test.ts`; open `https://tripfield.art/privacy` with JavaScript disabled |
+| The static content pages are JavaScript-free | `public/privacy.html` contains no `<script>`, inline style or event handler; the guide pages contain only a non-executing JSON-LD data block | `npx vitest run tests/privacy.test.ts tests/guides.test.ts`; open the pages with JavaScript disabled |
 | Legacy share links are decode-only and unencrypted | `src/share/decode.ts`, `src/share/url.ts`; UI has no encoder | `npx vitest run tests/share.test.ts`; read `docs/adr/0003-share-fragment-format.md` |
 | No credentials are shipped | No secret stores, `.env` files or key material are tracked; only synthetic fixtures are present | `git ls-files`; repository secret scanning; `npx vitest run tests/privacy-scan.test.ts` |
 
@@ -43,7 +43,7 @@ npm run verify:live # live headers, CSP, no Set-Cookie on tripfield.art
 2. Load a synthetic fixture or the random sample. The requests that follow should all be same-origin chunk, font, icon and stylesheet files. No request should carry a trip field. The Cloudflare Web Analytics beacon appears on the hosted site (served from `static.cloudflareinsights.com`) and posts only to `/cdn-cgi/rum`.
 3. Open **Application > Storage**. Cookies, Local Storage, Session Storage, IndexedDB and Cache Storage should all be empty for the origin. A service worker should not be registered.
 4. Reload the page. The artwork is gone because the trips only ever existed in JavaScript memory.
-5. Open `/privacy` with JavaScript disabled. The page should render completely with the same text.
+5. Open `/privacy`, `/how-it-works`, `/uber-trip-art` and `/bolt-trip-art` with JavaScript disabled. Each page should render completely with the same text and links.
 6. Run `curl -sI https://tripfield.art/ | grep -iE 'content-security-policy|referrer-policy|x-content-type-options|set-cookie'` (or `npm run verify:live`). Expect a strict CSP, `referrer-policy: no-referrer`, `x-content-type-options: nosniff`, and no `Set-Cookie` header.
 
 ## What this repository cannot prove

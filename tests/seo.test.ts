@@ -103,13 +103,15 @@ describe('SEO and agent discovery metadata', () => {
     expect(robots).toMatch(/Allow: \//);
     expect(robots).toContain('Sitemap: https://tripfield.art/sitemap.xml');
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
-    expect(sitemap).toContain('<loc>https://tripfield.art/</loc>');
-    expect(sitemap).toContain('<loc>https://tripfield.art/privacy</loc>');
+    for (const loc of ['https://tripfield.art/', 'https://tripfield.art/how-it-works', 'https://tripfield.art/uber-trip-art', 'https://tripfield.art/bolt-trip-art', 'https://tripfield.art/privacy']) {
+      expect(sitemap).toContain(`<loc>${loc}</loc>`);
+    }
     expect(sitemap).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
     const llms = readFileSync('public/llms.txt', 'utf8');
     expect(llms).toMatch(/^# TRIPFIELD/);
     expect(llms).toContain('https://tripfield.art/');
     expect(llms).toContain('https://tripfield.art/privacy');
+    for (const slug of ['how-it-works', 'uber-trip-art', 'bolt-trip-art']) expect(llms).toContain(`https://tripfield.art/${slug}`);
     for (const view of ['ROOTS', 'CANOPY', 'HELIOTROPE', 'BLOOMCLOCK', 'RINGS', 'FIELD LOG']) expect(llms).toContain(view);
     expect(llms).toContain('not affiliated with');
     expect(llms).toContain('Uber Technologies, Inc. or Bolt');
@@ -163,8 +165,8 @@ describe('SEO and agent discovery metadata', () => {
     const page = data['@graph'].find((n) => n['@type'] === 'WebPage');
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
     const lastmods = [...sitemap.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map((m) => m[1]);
-    expect(lastmods).toHaveLength(2);
-    expect(new Set(lastmods).size, 'both sitemap URLs should carry the same release date').toBe(1);
+    expect(lastmods).toHaveLength(5);
+    expect(new Set(lastmods).size, 'all sitemap URLs should carry the same release date').toBe(1);
     expect(page?.dateModified, 'JSON-LD dateModified should match sitemap lastmod').toBe(lastmods[0]);
     expect(Date.parse(lastmods[0])).not.toBeNaN();
   });

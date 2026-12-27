@@ -32,10 +32,26 @@ async function main() {
   check('/privacy has no scripts', !/<script\b/i.test(privHtml));
   check('/privacy has no Set-Cookie', !priv.headers.get('set-cookie'));
 
+  const guideRoutes = ['/how-it-works', '/uber-trip-art', '/bolt-trip-art'];
+  for (const route of guideRoutes) {
+    const res = await fetch(`${SITE}${route}`, { redirect: 'follow', headers: { 'user-agent': 'tripfield-verify-live/1.0' } });
+    const guideHtml = await res.text();
+    check(`${route} responds 200`, res.status === 200, `HTTP ${res.status}`);
+    check(`${route} has no executable scripts`, !/<script(?![^>]*type=["']application\/ld\+json["'])/i.test(guideHtml));
+    check(`${route} has canonical metadata`, guideHtml.includes(`<link rel="canonical" href="${SITE}${route}">`));
+    check(`${route} has title, description and h1`, /<title>[^<]*TRIPFIELD<\/title>/i.test(guideHtml) && /<meta name="description" content="[^"]+"/i.test(guideHtml) && /<h1[\s>]/i.test(guideHtml));
+    check(`${route} links to the app`, /<a[^>]*href=["']\/["']/.test(guideHtml));
+    check(`${route} has no Set-Cookie`, !res.headers.get('set-cookie'));
+  }
+
   const sitemap = await fetch(`${SITE}/sitemap.xml`, { headers: { 'user-agent': 'tripfield-verify-live/1.0' } });
+  const sitemapXml = await sitemap.text();
   check('/sitemap.xml responds 200', sitemap.status === 200, `HTTP ${sitemap.status}`);
+  check('/sitemap.xml lists the guide pages', guideRoutes.every((route) => sitemapXml.includes(`<loc>${SITE}${route}</loc>`)));
   const llms = await fetch(`${SITE}/llms.txt`, { headers: { 'user-agent': 'tripfield-verify-live/1.0' } });
+  const llmsText = await llms.text();
   check('/llms.txt responds 200', llms.status === 200, `HTTP ${llms.status}`);
+  check('/llms.txt lists the guide pages', guideRoutes.every((route) => llmsText.includes(`${SITE}${route}`)));
 
   for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.detail && !c.ok ? `  [${c.detail}]` : ''}`);
   const failed = checks.filter((c) => !c.ok).length;
