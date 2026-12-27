@@ -45,6 +45,10 @@ describe('M0 scaffold', () => {
     expect(redirects).toContain('/ /index.html 200');
     expect(redirects).toContain('/privacy /privacy.html 200');
     expect(redirects).toContain('/privacy/ /privacy.html 200');
+    for (const slug of ['uber-trip-art', 'bolt-trip-art', 'how-it-works']) {
+      expect(redirects).toContain(`/${slug} /${slug}.html 200`);
+      expect(redirects).toContain(`/${slug}/ /${slug}.html 200`);
+    }
   });
 
   it('keeps docs/reference-fixtures byte-identical to tests/fixtures', () => {

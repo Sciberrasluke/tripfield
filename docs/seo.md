@@ -4,7 +4,7 @@ What TRIPFIELD ships for search engines and AI agents, what it does honestly, an
 
 ## Status (27 December 2026)
 
-Current release: **v2.44.0** (28 December 2026), including the ICO link, 192 px manifest icon, and `dateModified` / sitemap `lastmod` 2026-12-27. Re-check the live head after the next deploy.
+Current release: **v2.45.0** (28 December 2026), with three static guide pages (`/how-it-works`, `/uber-trip-art`, `/bolt-trip-art`), the ICO link, 192 px manifest icon, and `dateModified` / sitemap `lastmod` 2026-12-28. Re-check the live head after the next deploy.
 
 - Google Search Console: **done by the owner on 22 December 2026** — verification (the `google4310d5a5985276df.html` file and/or DNS through Cloudflare), `https://tripfield.art/sitemap.xml` submitted and indexing requested for `https://tripfield.art/`. Check Pages and URL Inspection 3 to 5 days later.
 - Bing Webmaster Tools: **outstanding** — needs the owner's signed-in account to add `tripfield.art`, submit the sitemap and confirm the IndexNow submission was accepted.
@@ -12,16 +12,16 @@ Current release: **v2.44.0** (28 December 2026), including the ICO link, 192 px 
 - Brave Search URL submission confirmed successful (changes can take up to 3 days).
 - AI crawler user-agent checks: Googlebot, Bingbot, OAI-SearchBot, Claude-SearchBot, PerplexityBot and GPTBot all returned HTTP 200 (checked 21 December 2026, v2.40.0).
 - Schema.org validator: the last run was 21 December 2026 against v2.40.0 and reported 0 errors. Treat that as stale for the current head: re-run the validator on the live URL after the next deploy, because the JSON-LD and head have changed since (Bolt/ride wording, `primaryImageOfPage`, `dateModified` 2026-12-26, extra icon links, 192 px manifest icon).
-- Privacy policy page live at `https://tripfield.art/privacy` and included in `sitemap.xml` and `llms.txt` (v2.40.2).
+- Static content pages live at `https://tripfield.art/privacy`, `/how-it-works`, `/uber-trip-art` and `/bolt-trip-art`, all included in `sitemap.xml` and `llms.txt`.
 - Not yet confirmed: actual index coverage in Google and Bing (dashboard-only), and Bing verification/sitemap submission.
 
 ## What is live
 
 - **Head metadata**: descriptive title, meta description, canonical `https://tripfield.art/`, author, robots (`index, follow`), Open Graph and Twitter card tags, `og:image` (real 1200x630 `public/og.png`, versioned `?v=2` on both the home page and `/privacy` to break social crawler caches), a root `favicon.ico` link (`sizes="any"`) plus the SVG and 32 px PNG favicons, apple touch icon and web manifest (192x192 and 512x512 `purpose:"any"` PNGs).
-- **JSON-LD dates**: `WebPage.dateModified` is the last shipped release date (2026-12-28 for v2.44.0) and matches the `lastmod` of both sitemap URLs; `tests/seo.test.ts` fails if they drift apart.
+- **JSON-LD dates**: `WebPage.dateModified` is the last shipped release date (2026-12-28 for v2.45.0) and matches the `lastmod` of every sitemap URL; `tests/seo.test.ts` fails if they drift apart.
 - **Structured data**: one JSON-LD `@graph` in `index.html` with `WebSite`, `Person` (Luke Sciberras), `WebPage` and `VisualArtwork`. No `FAQPage` or `HowTo` (Google retired those rich results); no fake ratings, reviews or sameAs links.
 - **Raw HTML content**: a semantic `<main class="seo-fallback">` inside `#app` gives crawlers and no-JS visitors a clear description of TRIPFIELD, its six views, how to use it, privacy and attribution. `src/main.ts` clears it before mounting the interactive app. It is real fallback content, not hidden text.
-- **Discovery files**: `robots.txt` (wildcard allow + sitemap), `sitemap.xml` (two URLs: `https://tripfield.art/` and `https://tripfield.art/privacy`, carrying the same `lastmod`), `llms.txt` (plain-language project map and key facts), `site.webmanifest` (192 and 512 px icons), the IndexNow key file in `public/`.
+- **Discovery files**: `robots.txt` (wildcard allow + sitemap), `sitemap.xml` (five URLs: `https://tripfield.art/`, `/how-it-works`, `/uber-trip-art`, `/bolt-trip-art` and `/privacy`, carrying the same `lastmod`), `llms.txt` (plain-language project map and key facts), `site.webmanifest` (192 and 512 px icons), the IndexNow key file in `public/`.
 - **CSP**: unchanged. JSON-LD is a non-executing data block and was checked in Chromium: no CSP violation. The fallback uses the existing self-hosted CSS only.
 
 ## What each thing does, honestly
@@ -42,7 +42,7 @@ Current release: **v2.44.0** (28 December 2026), including the ICO link, 192 px 
 
 ## Maintenance
 
-- On each public release, bump `lastmod` on both URLs in `public/sitemap.xml` and `dateModified` in the JSON-LD inside `index.html` (use the release date). `tests/seo.test.ts` asserts the sitemap dates and `dateModified` agree, so a one-sided bump fails.
+- On each public release, bump `lastmod` on every URL in `public/sitemap.xml` and `dateModified` in the JSON-LD inside `index.html` (use the release date). `tests/seo.test.ts` asserts the sitemap dates and `dateModified` agree, so a one-sided bump fails.
 - If the title, description, views, creator or privacy model change, update both `index.html` and `public/llms.txt`.
 - Release checklist: bump version, sitemap `lastmod`, JSON-LD `dateModified`; add any new icon to `public/site.webmanifest`; bump the `?v=` query on `og.png` links in `index.html` and `public/privacy.html` only when the image changes; then deploy and re-run the Schema.org validator on the live URL.
 - `tests/seo.test.ts` checks metadata, JSON-LD (including `primaryImageOfPage` and the date), raw fallback, `/js-flag.js` fallback error handling, discovery files, sitemap freshness, manifest icon sizes (192/512 real PNGs), the ICO link, the privacy page's versioned social card and the real 1200x630 OG PNG dimensions.

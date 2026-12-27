@@ -518,6 +518,7 @@
 .boot-legal p:first-child{opacity:.95;}
 .boot-legal a{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:var(--ink-dim);text-decoration:underline;text-decoration-color:var(--rule-hi);text-underline-offset:3px;}
 .boot-legal .boot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 2px;}
+.boot-legal .boot-links a{height:44px;flex:0 0 auto;}
 a.sheet-row:focus-visible{outline:1px solid var(--scan);outline-offset:-4px;}
 .boot-legal a:hover,.boot-legal a:focus-visible{color:var(--acid);text-decoration-color:var(--acid);}
 

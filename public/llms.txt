@@ -41,12 +41,15 @@ Trip data stays on the visitor's device. Parsing, rendering, audio and exports a
 
 - Static single-page site on Cloudflare Workers static assets, served at https://tripfield.art/
 - Built with Vite, TypeScript, Three.js and native Web Audio
-- Artwork: one HTML page, one main JavaScript bundle, no router, no reloads; a separate static page at https://tripfield.art/privacy holds the privacy policy
+- Artwork: one HTML page, one main JavaScript bundle, no router, no reloads; separate static, JavaScript-free pages hold the privacy policy and guides at https://tripfield.art/privacy, https://tripfield.art/how-it-works, https://tripfield.art/uber-trip-art and https://tripfield.art/bolt-trip-art
 - Local fonts, strict Content-Security-Policy, no external images or trackers
 
 ## Main page
 
 - [TRIPFIELD](https://tripfield.art/): open the generative artwork in a browser
+- [How it works](https://tripfield.art/how-it-works): the six views, the personal programme and the browser-only pipeline
+- [Uber trip art](https://tripfield.art/uber-trip-art): how to download an Uber export and turn it into art
+- [Bolt trip art](https://tripfield.art/bolt-trip-art): how to get a Bolt rider export and turn it into art
 - [Privacy and legal](https://tripfield.art/privacy): how TRIPFIELD handles trip data and the legal disclaimers
 - [Source code on GitHub](https://github.com/Sciberrasluke/tripfield): the public repository, licence and privacy audit notes
 - [Luke Sciberras on Instagram](https://www.instagram.com/sciberrasluke/): the artist's profile
