@@ -23,12 +23,12 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/papaparse": "^5.5.3",
     "@types/three": "^0.187.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "description": "Browser-only data artwork: an Uber or Bolt trip export becomes a floral sci-fi field that plays itself.",
