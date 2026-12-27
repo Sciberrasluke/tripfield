@@ -2,6 +2,13 @@
 
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
+## v2.46.0 (28 December 2026)
+
+- Added a **Timeframe** control at the top of the More sheet: All time, Last 12 months or Last 6 months, counted back from the newest ride in the export using UTC calendar months (inclusive boundary, day clamping). The default remains All time and nothing is stored; a reload returns to All time.
+- The active range re-derives trips (including per-currency fare ranks), rebuilds the programme and artwork, reframes act 0, resets the cycle and audio, updates view availability with fallback and a remembered view on return, updates the dataset notice and the view-specific insight, and is used by still, story-video and share outputs. The video cache key includes the active trip set and range.
+- The More sheet shows live counts, UTC month span and the active view's story insight; a fallback explanation is shown inside the sheet and the notice countdown starts only after the sheet closes. The control is a labelled radiogroup with arrow keys, visible 44px segments, a persistent screen-reader announcement and escaped trip-derived text.
+- WebGL context restore keeps the full export and active range; failed states clear trip memory. New unit, UI and e2e coverage (`tests/timeframe.test.ts`, `tests/timeframe-ui.test.ts`, `e2e/timeframe.spec.ts`); docs, About, guide pages, `llms.txt`, README, privacy note and release metadata updated. No new network, storage, cookies or CSP changes.
+
 ## v2.45.0 (28 December 2026)
 
 - Added three static, JavaScript-free guide pages: `/how-it-works`, `/uber-trip-art` and `/bolt-trip-art`. Each has its own title, description, canonical URL, Open Graph and Twitter metadata, JSON-LD `WebPage` + `BreadcrumbList`, a contents list, internal links and synthetic-sample artwork.

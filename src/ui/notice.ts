@@ -6,18 +6,18 @@ import { COPY } from './copy';
  * Build the human notice for an uploaded export. Returns null when the data is
  * complete enough that nothing needs explaining. Pure; unit-tested.
  */
-export function datasetNotice(trips: readonly Trip[], rejectedRows = 0, assumedMiles = false, distanceEstimated = false): string | null {
+export function datasetNotice(trips: readonly Trip[], rejectedRows = 0, assumedMiles = false, distanceEstimated = false, scope = 'this export'): string | null {
   const s = summarise(trips, rejectedRows);
   const parts: string[] = [];
   if (s.rejectedRows > 0) parts.push(COPY.notices.skippedRows(s.rejectedRows));
   if (s.trips > 0 && s.cancelled === s.trips) parts.push(COPY.notices.allCancelled(s.trips));
-  if (s.trips > 0 && s.trips < 3) parts.push(COPY.notices.fewTrips(s.trips));
+  if (s.trips > 0 && s.trips < 3) parts.push(COPY.notices.fewTrips(s.trips, scope));
   if (s.trips > 0 && s.anyPickup === 0) parts.push(COPY.notices.noPickup);
   else if (s.trips > 0 && s.spatial === 0) parts.push(COPY.notices.noRoutes);
   if (s.trips > 0 && s.km === 0) parts.push(COPY.notices.noDistance);
   else if (s.trips > 0 && s.kmPositive === 0) parts.push(COPY.notices.zeroDistance);
-  if (s.trips > 0 && s.fare === 0) parts.push(COPY.notices.noFare);
-  if (s.trips > 0 && s.dropoff === 0) parts.push(COPY.notices.noDropoff);
+  if (s.trips > 0 && s.fare === 0) parts.push(COPY.notices.noFare(scope));
+  if (s.trips > 0 && s.dropoff === 0) parts.push(COPY.notices.noDropoff(scope));
   const partial: string[] = [];
   if (s.dropoff > 0 && s.dropoff < s.trips) partial.push(COPY.notices.withoutDropoff(s.trips - s.dropoff));
   if (s.km > 0 && s.km < s.trips) partial.push(COPY.notices.withoutDistance(s.trips - s.km));

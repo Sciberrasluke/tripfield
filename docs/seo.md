@@ -4,7 +4,7 @@ What TRIPFIELD ships for search engines and AI agents, what it does honestly, an
 
 ## Status (27 December 2026)
 
-Current release: **v2.45.0** (28 December 2026), with three static guide pages (`/how-it-works`, `/uber-trip-art`, `/bolt-trip-art`), the ICO link, 192 px manifest icon, and `dateModified` / sitemap `lastmod` 2026-12-28. Re-check the live head after the next deploy.
+Current release: **v2.46.0** (28 December 2026), with three static guide pages (`/how-it-works`, `/uber-trip-art`, `/bolt-trip-art`), the ICO link, 192 px manifest icon, and `dateModified` / sitemap `lastmod` 2026-12-28. Re-check the live head after the next deploy.
 
 - Google Search Console: **done by the owner on 22 December 2026** — verification (the `google4310d5a5985276df.html` file and/or DNS through Cloudflare), `https://tripfield.art/sitemap.xml` submitted and indexing requested for `https://tripfield.art/`. Check Pages and URL Inspection 3 to 5 days later.
 - Bing Webmaster Tools: **outstanding** — needs the owner's signed-in account to add `tripfield.art`, submit the sitemap and confirm the IndexNow submission was accepted.
@@ -18,7 +18,7 @@ Current release: **v2.45.0** (28 December 2026), with three static guide pages (
 ## What is live
 
 - **Head metadata**: descriptive title, meta description, canonical `https://tripfield.art/`, author, robots (`index, follow`), Open Graph and Twitter card tags, `og:image` (real 1200x630 `public/og.png`, versioned `?v=2` on both the home page and `/privacy` to break social crawler caches), a root `favicon.ico` link (`sizes="any"`) plus the SVG and 32 px PNG favicons, apple touch icon and web manifest (192x192 and 512x512 `purpose:"any"` PNGs).
-- **JSON-LD dates**: `WebPage.dateModified` is the last shipped release date (2026-12-28 for v2.45.0) and matches the `lastmod` of every sitemap URL; `tests/seo.test.ts` fails if they drift apart.
+- **JSON-LD dates**: `WebPage.dateModified` is the last shipped release date (2026-12-28 for v2.46.0) and matches the `lastmod` of every sitemap URL; `tests/seo.test.ts` fails if they drift apart.
 - **Structured data**: one JSON-LD `@graph` in `index.html` with `WebSite`, `Person` (Luke Sciberras), `WebPage` and `VisualArtwork`. No `FAQPage` or `HowTo` (Google retired those rich results); no fake ratings, reviews or sameAs links.
 - **Raw HTML content**: a semantic `<main class="seo-fallback">` inside `#app` gives crawlers and no-JS visitors a clear description of TRIPFIELD, its six views, how to use it, privacy and attribution. `src/main.ts` clears it before mounting the interactive app. It is real fallback content, not hidden text.
 - **Discovery files**: `robots.txt` (wildcard allow + sitemap), `sitemap.xml` (five URLs: `https://tripfield.art/`, `/how-it-works`, `/uber-trip-art`, `/bolt-trip-art` and `/privacy`, carrying the same `lastmod`), `llms.txt` (plain-language project map and key facts), `site.webmanifest` (192 and 512 px icons), the IndexNow key file in `public/`.

@@ -12,6 +12,8 @@ const INTRO_GALLERY = [
   'A floral sci-fi field grown from your rides. Six views, roots, canopy, heliotrope, bloomclock, rings and field log. Distance, time, fare and direction become part of the form, not a chart.',
   '',
   'Every export draws three forms from each view. The same rides become root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs, etc. A ride already has a start, a direction and a length, and growing it lets you read every number at once.',
+  '',
+  'In More, Timeframe can grow All time, Last 12 months or Last 6 months of the export, counted back from your latest ride. The artwork, views, insight and exports all follow the chosen range.',
 ].join('\n');
 const INTRO_FLOWER = String.raw`                    + +
                  .+*# #*+.
@@ -97,13 +99,13 @@ export const COPY = {
     manyServices: (n: number) => `${n} services`,
     skippedRows: (n: number) => `${n} row${n === 1 ? '' : 's'} had no usable date and ${n === 1 ? 'was' : 'were'} skipped`,
     allCancelled: (n: number) => `All ${n} ride${n === 1 ? '' : 's'} ${n === 1 ? 'was a cancelled request' : 'were cancelled requests'}`,
-    fewTrips: (n: number) => `Only ${n} ride${n === 1 ? '' : 's'} in this export. Some views will look sparse`,
+    fewTrips: (n: number, scope = 'this export') => `Only ${n} ride${n === 1 ? '' : 's'} in ${scope}. Some views will look sparse`,
     noPickup: 'No pickup coordinates. ROOTS, CANOPY and HELIOTROPE are off',
     noRoutes: 'No complete pickup-to-drop-off routes. ROOTS and HELIOTROPE are off',
     noDistance: 'No distances. HELIOTROPE, BLOOMCLOCK and RINGS are off',
     zeroDistance: 'Distances are zero on every ride. BLOOMCLOCK and RINGS are off',
-    noFare: 'No fares in this export',
-    noDropoff: 'No drop-off times in this export',
+    noFare: (scope = 'this export') => `No fares in ${scope}`,
+    noDropoff: (scope = 'this export') => `No drop-off times in ${scope}`,
     partial: (total: number, items: string[]) => `Loaded ${total} trips. Missing fields stay as gaps: ${items.join(', ')}`,
     withoutDropoff: (n: number) => `${n} ride${n === 1 ? '' : 's'} without drop-off time`,
     withoutDistance: (n: number) => `${n} ride${n === 1 ? '' : 's'} without distance`,
@@ -226,6 +228,29 @@ export const COPY = {
     videoFinishing: 'Finishing',
     videoFailed: 'Could not record the story video in this browser. Try a current Chrome, Edge, Safari or Firefox.',
   },
+  timeframe: {
+    label: 'Timeframe',
+    note: 'Last 12 and 6 months count back from your latest ride.',
+    options: {
+      all: 'All time',
+      '1y': 'Last 12 months',
+      '6m': 'Last 6 months',
+    },
+    compact: {
+      all: 'All time',
+      '1y': '12 months',
+      '6m': '6 months',
+    },
+    empty: 'No rides in this export',
+    summary: (rides: number, total: number, from: string, to: string): string => {
+      const count = rides === total
+        ? `${total} ride${total === 1 ? '' : 's'}`
+        : `${rides} of ${total} rides`;
+      return `${count} · ${from} – ${to}`;
+    },
+    insight: (view: string, text: string): string => `${view} · ${text}`,
+    fallback: (from: string, to: string): string => `${from} is not available in this timeframe. Showing ${to}.`,
+  },
   story: {
     brand: 'TRIPFIELD',
   },
@@ -234,7 +259,7 @@ export const COPY = {
     paragraphs: [
       'Generative artwork, real time, dimensions variable.',
       'A floral sci-fi field grown from your rides. Six views, roots, canopy, heliotrope, bloomclock, rings and field log. Distance, time, fare and direction become part of the form, not a chart.',
-      'Every export draws three forms from each view. The same rides become root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs, etc. A ride already has a start, a direction and a length, and growing it lets you read every number at once.',
+      'Every export draws three forms from each view. The same rides become root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs, etc. A ride already has a start, a direction and a length, and growing it lets you read every number at once.\n\nIn More, Timeframe can grow All time, Last 12 months or Last 6 months of the export, counted back from your latest ride. The artwork, views, insight and exports all follow the chosen range.',
       'TRIPFIELD is an independent personal artwork. Not affiliated with, endorsed by or sponsored by Uber Technologies, Inc. or Bolt. Uber and Bolt are trademarks of their respective owners.',
     ],
   },

@@ -7,6 +7,7 @@
  * module boundaries (AGENTS.md). Look here for "what happens when the visitor does X".
  */
 import type { ReactiveLevels } from '../audio/engine';
+import { isTimeframeId, type TimeframeId } from '../data/timeframe';
 import { storyInsight } from '../data/insights';
 import { buildReplayEvents, LazyAudioEngine, preloadAudioRuntime } from '../audio/lazy';
 import type { AudioEvent } from '../audio/schedule';
@@ -95,6 +96,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   let randomSource = false;
   let assumedMiles = false;
   let distanceEstimated = false;
+  let fallbackNotice = '';
   const audio = new LazyAudioEngine(seed);
   let soundRequest = 0;
   let audioAttached = false;
@@ -193,18 +195,39 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     return;
   }
   let contextLost = false;
+  let contextSnapshot: {
+    trips: Trip[]; allTrips: Trip[]; timeframe: TimeframeId; presetId: PresetId;
+    camera: CamState; cutoff: number; restorePreset: PresetId | null;
+  } | null = null;
   glCanvas.addEventListener('webglcontextlost', (ev) => {
     ev.preventDefault();
     contextLost = true;
+    const cur = store.get();
+    if (cur.phase === 'piece' && cur.trips.length > 0) {
+      // FAILED clears trip memory, so keep the full export and active range aside for restore.
+      contextSnapshot = {
+        trips: cur.trips, allTrips: cur.allTrips, timeframe: cur.timeframe, presetId: cur.presetId,
+        camera: cur.camera, cutoff: cur.cutoff, restorePreset: cur.restorePreset,
+      };
+    }
     store.dispatch({ type: 'FAILED', kind: 'webgl' });
   });
   glCanvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
     const cur = store.get();
-    if (cur.phase === 'error' && cur.errorKind === 'webgl' && cur.trips.length > 0) {
-      // Context came back: re-enter the same piece instead of leaving the visitor stranded on
-      // the boot error until they pick the file again.
-      store.dispatch({ type: 'RESTORE', trips: cur.trips, presetId: cur.presetId, camera: cur.camera, cutoff: cur.cutoff });
+    const snap = contextSnapshot;
+    if (cur.phase === 'error' && cur.errorKind === 'webgl' && ((snap && snap.trips.length > 0) || cur.trips.length > 0)) {
+      // Context came back: re-enter the same piece with the same full export and timeframe
+      // instead of leaving the visitor stranded or silently dropping the older rides.
+      const src = snap ?? {
+        trips: cur.trips, allTrips: cur.allTrips, timeframe: cur.timeframe, presetId: cur.presetId,
+        camera: cur.camera, cutoff: cur.cutoff, restorePreset: cur.restorePreset,
+      };
+      contextSnapshot = null;
+      store.dispatch({
+        type: 'RESTORE', trips: src.trips, allTrips: src.allTrips, timeframe: src.timeframe,
+        presetId: src.presetId, camera: src.camera, cutoff: src.cutoff, restorePreset: src.restorePreset,
+      });
       const now = store.get();
       if (now.phase === 'piece' && now.trips.length > 0) {
         // sync() -> enterPiece() -> beginCycle() has already rebuilt the programme's act-0 scene
@@ -232,19 +255,27 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   let baseNotice: string | null = null;
   let extraNotice = '';
   const refreshNotice = (): void => {
+    const cur = store.get();
     const hasBase = !!baseNotice && !noticeDismissed;
     const parts = [hasBase ? baseNotice : null, extraNotice].filter(Boolean) as string[];
     // Art-only default toasts the dataset caveat once (10 s countdown) as well as any
     // user-triggered message, so rows skipped / currencies not converted are not hidden behind
     // the interface toggle.
-    const toast = (!!extraNotice || hasBase) && store.get().phase === 'piece' && !uiOpen;
+    const sheetOpen = cur.sheet !== null;
+    const toast = (!!extraNotice || hasBase) && cur.phase === 'piece' && !uiOpen && !sheetOpen;
     app.classList.toggle('is-toast', toast);
-    if (store.get().phase === 'piece' && !uiOpen && !toast) { notice.hide(); return; }
-    notice.show(parts.length ? parts.join(' · ') : null, hasBase ? 10 : undefined);
+    // The modal sheet sits in the top layer above #notice: do not show (or start the countdown
+    // of) a notice that is invisible behind it. sync() calls refreshNotice on sheet close so the
+    // message appears then with a fresh countdown.
+    if (cur.phase === 'piece' && sheetOpen) { notice.hide(); return; }
+    if (cur.phase === 'piece' && !uiOpen && !toast) { notice.hide(); return; }
+    const joined = parts.length > 1 ? [parts[0].replace(/\.$/, ''), ...parts.slice(1)].join(' · ') : (parts[0] ?? '');
+    notice.show(parts.length ? joined : null, hasBase ? 10 : undefined);
   };
   const notice = createNotice(piece, (auto) => {
     noticeDismissed = true;
     extraNotice = '';
+    fallbackNotice = '';
     if (!auto) glCanvas.focus({ preventScroll: true });
     refreshNotice();
     updateVisuals();
@@ -362,7 +393,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   let hdrProbed = false;
   let hdrProbeStarted = false;
   const sheet = createSheet(app, {
-    getContext: () => ({ state: store.get(), reduced, tiltState, tiltInsecure, videoOk: storyVideoReady(), hdrOk, hdrComplete: hdrProbed, storyHdr, storySec: storySeconds, imageRatio }),
+    getContext: () => ({ state: store.get(), reduced, tiltState, tiltInsecure, videoOk: storyVideoReady(), hdrOk, hdrComplete: hdrProbed, storyHdr, storySec: storySeconds, imageRatio, fallbackNotice }),
     onRequestClose: () => requestCloseSheet(),
     onBack: () => openSheet('more'),
     onTiltEnable: () => { if (!reduced) void tilt.enableFromClick(); },
@@ -386,6 +417,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     onStoryRange: (hdr) => { if (videoBusy) return; storyHdr = hdr; sharedVideo = null; sheet.setShareStatus(''); sheet.setVideoStatus(''); },
     onStoryDuration: (sec) => { storySeconds = sec; sheet.setShareStatus(''); },
     onImageRatio: (ratio) => { imageRatio = ratio; },
+    onTimeframe: (id) => { setTimeframe(id); },
   });
 
   tilt = createTilt({
@@ -712,9 +744,16 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
 
   let videoBusy = false;
   let sharedVideo: { key: string; result: StoryExportResult } | null = null;
+  let nextTripSetId = 1;
+  const tripSetIds = new WeakMap<Trip[], number>();
+  function tripSetId(trips: Trip[]): number {
+    let id = tripSetIds.get(trips);
+    if (!id) { id = nextTripSetId++; tripSetIds.set(trips, id); }
+    return id;
+  }
 
   function videoCacheKey(s: AppState, seconds: StoryDuration): string {
-    return [s.presetId, s.seed, s.cutoff, s.trips.length, sceneArtIndex, cycleAct, seconds, storyHdr ? 'hdr10' : 'sdr', JSON.stringify(styleInput(cycleStyle))].join('|');
+    return [tripSetId(s.trips), s.timeframe, s.presetId, s.seed, s.cutoff, s.trips.length, sceneArtIndex, cycleAct, seconds, storyHdr ? 'hdr10' : 'sdr', JSON.stringify(styleInput(cycleStyle))].join('|');
   }
 
   async function renderStoryVideo(seconds: StoryDuration, mode: 'save' | 'share', hdr = false): Promise<StoryExportResult> {
@@ -1333,12 +1372,40 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     if (s.presetId === id) return;
     if (!getMeta(s.trips).available[id]) return;
     noteContact();
+    if (fallbackNotice) {
+      // A manual view choice supersedes the timeframe fallback explanation.
+      fallbackNotice = '';
+      if (extraNotice) extraNotice = '';
+      refreshNotice();
+    }
     try {
       store.dispatch({ type: 'SET_PRESET', id });
       audio.setPreset(id);
     } catch {
       store.dispatch({ type: 'FAILED', kind: 'render' });
     }
+  }
+
+  /**
+   * Switch the active timeframe (All time / last 12 months / last 6 months). Ignored while an
+   * image or video export is in flight so an export can never mix two trip sets. Share/video
+   * statuses and the cached story video are cleared; sync() rebuilds the scene, programme, audio
+   * and notices for the new active trips and keeps an open More sheet in place.
+   */
+  function setTimeframe(id: TimeframeId): void {
+    const s = store.get();
+    if (s.phase !== 'piece' || s.allTrips.length === 0) return;
+    if (videoBusy || savingImage) {
+      if (sheet.isOpen()) sheet.refresh();
+      return;
+    }
+    if (!isTimeframeId(id) || s.timeframe === id) return;
+    sharedVideo = null;
+    sheet.setShareStatus('');
+    sheet.setVideoStatus('');
+    resetAudioVisuals();
+    // Pure reducer; sync() below handles the scene, programme, notices and open-sheet refresh.
+    store.dispatch({ type: 'SET_TIMEFRAME', id });
   }
 
   // ---- drift ----
@@ -1854,6 +1921,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     updateViewInset();
     baseNotice = randomSource ? COPY.notices.randomSample : datasetNotice(s.trips, rejectedRows, assumedMiles, distanceEstimated);
     extraNotice = '';
+    fallbackNotice = '';
     noticeDismissed = false;
     cycleResetPending = false;
     cycleIncomingFailedAct = -1;
@@ -1893,6 +1961,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
 
   function sync(s: AppState, prev: AppState | null): void {
     const tripsChanged = !prev || prev.trips !== s.trips;
+    const timeframeChanged = !!prev && prev.timeframe !== s.timeframe && prev.allTrips === s.allTrips;
     const presetChanged = !!prev && prev.phase === 'piece' && prev.presetId !== s.presetId;
     const cutoffChanged = !!prev && prev.cutoff !== s.cutoff;
     const cameraChanged = !!prev && prev.camera !== s.camera;
@@ -1950,6 +2019,8 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
       }
     }
     app.dataset.phase = s.phase;
+    app.dataset.activeTimeframe = s.timeframe;
+    piece.dataset.activeTimeframe = s.timeframe;
 
     if (tripsChanged) {
       clearIncomingPrebuild();
@@ -1982,7 +2053,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
 
     if (s.phase === 'piece') {
       if (phaseChanged) enterPiece(s);
-      if (presetChanged) {
+      if (presetChanged && !timeframeChanged) {
         clearIncomingPrebuild();
         quality.resetWindow();
         clearReceiptTimer();
@@ -2064,6 +2135,67 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
           }
         }
       }
+      if (timeframeChanged) {
+        // The filtered set is a new programme: restart from act 0 and reframe the new first work.
+        clearIncomingPrebuild();
+        cycleElapsed = 0;
+        cycleAct = 0;
+        cycleIncomingAct = -1;
+        cycleIncomingFailedAct = -1;
+        cycleResetPending = false;
+        currentCutoff = s.cutoff;
+        stopDrift(false);
+        driftOn = false;
+        engine.setAutoCamera({ az: 0, pol: 0, distMul: 1 });
+        engine.clearZoomOverride();
+        cineOwned = false;
+        cineResuming = false;
+        cineMix = 0;
+        cineHasTarget = false;
+        // Keep file-level skipped-row warnings; rebuild per-range counts and missing-field notes
+        // from the active subset so "Loaded N" never describes the previous range.
+        const nextBase = randomSource
+          ? COPY.notices.randomSample
+          : datasetNotice(s.trips, rejectedRows, assumedMiles, distanceEstimated, 'this timeframe');
+        if (nextBase !== baseNotice) {
+          baseNotice = nextBase;
+          noticeDismissed = false;
+        }
+        const prevPreset = prev ? prev.presetId : s.presetId;
+        // Only a view the new active set cannot draw is a fallback; restoring a remembered
+        // view when returning to a wider range is not.
+        const fellBack = prevPreset !== s.presetId && !getMeta(s.trips).available[prevPreset];
+        fallbackNotice = fellBack
+          ? COPY.timeframe.fallback(CHIP_NAMES[prevPreset] ?? prevPreset, CHIP_NAMES[s.presetId] ?? s.presetId)
+          : '';
+        extraNotice = fallbackNotice;
+        refreshNotice();
+        resetAudioVisuals();
+        if (reduced) {
+          cycleActive = false;
+          app.classList.remove('is-playing');
+          engine.setCamera(sceneDefaultCam);
+          const stillStyle = firstStyleFor(store.get());
+          cycleArtIndex = refFor(store.get(), 0).artTypeIndex;
+          cycleStyle = stillStyle;
+          cycleLabel = actLabel(artMetaAt(s.presetId, cycleArtIndex).name, stillStyle);
+          applyStyle(stillStyle);
+          buildElapsed = buildMs;
+          engine.setBuildProgress(1);
+          cycleResetPending = s.sheet !== null;
+        } else if (s.sheet !== null) {
+          // Keep the open sheet and its paused artwork: act 0 of the new programme starts on close.
+          cycleActive = false;
+          app.classList.remove('is-playing');
+          cycleResetPending = true;
+        } else {
+          beginCycle();
+          if (cycleActive && s.sound && audio.enabled) startAudioStream(s, 0, 0, 1400);
+        }
+        if (sheet.isOpen()) sheet.refresh();
+        if (fellBack) showViewHint(s);
+        updateVisuals();
+      }
       if (cameraChanged && !presetChanged && !tripsChanged && currentScene) {
         engine.setCamera(s.camera);
         updateVisuals();
@@ -2077,13 +2209,17 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
           suspendForSheet();
           if (sheet.name() !== s.sheet) sheet.open(s.sheet);
           else sheet.refresh();
+          refreshNotice();
         } else {
           if (sheet.isOpen()) sheet.close();
           sheetClosing = false;
           lastContact = performance.now();
+          refreshNotice();
           if (!reduced && s.phase === 'piece' && s.trips.length > 0 && !cycleActive) {
-            if (cycleResetPending) beginCycle();
-            else {
+            if (cycleResetPending) {
+              beginCycle();
+              if (cycleActive && s.sound && audio.enabled) startAudioStream(s, 0, 0, 1400);
+            } else {
               cycleActive = true;
               app.classList.add('is-playing');
               if (s.sound && audio.enabled) startAudioStream(s, cycleFrame.act, cycleFrame.localMs, 1200);

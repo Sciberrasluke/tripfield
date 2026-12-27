@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const ZIP = 'tests/fixtures/sample-uber.zip';
 
-test('trip data stays local through upload, sound, view switching and PNG export', async ({ page, context, baseURL }) => {
+test('trip data stays local through upload, sound, timeframe and view switching and PNG export', async ({ page, context, baseURL }) => {
   const requests: string[] = [];
   const errors: string[] = [];
   page.on('request', (request) => requests.push(request.url()));
@@ -26,6 +26,10 @@ test('trip data stays local through upload, sound, view switching and PNG export
   await page.waitForTimeout(1200);
   await page.click('#more');
   await expect(page.locator('#sheet')).toBeVisible();
+  await page.click('#timeframe-6m');
+  await expect(page.locator('#timeframe-6m')).toHaveAttribute('aria-checked', 'true');
+  await page.click('#timeframe-all');
+  await expect(page.locator('#timeframe-all')).toHaveAttribute('aria-checked', 'true');
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.click('#save-image'),

@@ -57,6 +57,7 @@ Work in this repo has used three independent review passes per milestone — sta
 | Sound & reactive art | `tests/audio.test.ts`, `reactive.test.ts` | `e2e/audio.spec.ts` |
 | Share / export | `tests/share*.test.ts`, `export.test.ts` | `e2e/share.spec.ts`, `export.spec.ts` |
 | Quality / shell | `tests/quality.test.ts`, `smoke.test.ts` | `e2e/quality.spec.ts`, `smoke.spec.ts` |
+| Timeframe range | `tests/timeframe.test.ts`, `timeframe-ui.test.ts`, `store.test.ts` | `e2e/timeframe.spec.ts` |
 
 Manual QA that automation cannot replace: real iOS Safari/Android Chrome (file picker, audio unlock, speakers, clipboard, PNG download, sensors, orientation/landscape) and a listening pass on headphones/speakers.
 

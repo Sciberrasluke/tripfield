@@ -67,6 +67,8 @@ describe('dataset summary, view availability and notices', () => {
     expect(notice(partial)).toBe('Loaded 3 trips. Missing fields stay as gaps: 1 ride without drop-off time, 1 ride without distance, 1 ride without route, 1 ride without fare.');
 
     expect(notice([mk()])).toBe('Only 1 ride in this export. Some views will look sparse.');
+    expect(datasetNotice([mk()], 0, false, false, 'this timeframe')).toBe('Only 1 ride in this timeframe. Some views will look sparse.');
+    expect(datasetNotice(trio().map((t) => ({ ...t, fare: null })), 0, false, false, 'this timeframe')).toBe('No fares in this timeframe.');
     expect(notice(trio().map((t) => ({ ...t, cancelled: true })))).toBe('All 3 rides were cancelled requests.');
     expect(notice([mk({ cancelled: true })])).toBe('All 1 ride was a cancelled request · Only 1 ride in this export. Some views will look sparse.');
   });

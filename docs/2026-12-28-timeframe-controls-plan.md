@@ -12,7 +12,7 @@ Let a visitor choose which part of their loaded Uber or Bolt export grows the ar
 - Ranges are anchored to the **newest trip in the export**, not today's clock. This keeps old exports non-empty and reproducible, and matches the helper copy "Counted back from your latest ride."
 - Ranges use **UTC calendar months** with day-of-month clamping. The lower boundary is inclusive (`t0 >= cutoff`). The cutoff is the same for every viewer of the same export.
 - Options are exactly `all`, `1y`, `6m`; labels "All time", "Last 12 months", "Last 6 months". The type and helper are extensible.
-- On change: keep the current view if it is still available; otherwise fall back to the first available view and show a notice. Rebuild the programme for the filtered set, restart from act 0 of the new programme, reset the camera to the new act-0 default, and restart the cycle/audio on sheet close. Reduced motion stays still and silent.
+- On change: keep the current view if it is still available; otherwise fall back to the first available view, remember the hidden view and restore it when the range makes it available again, and show a notice. A manual view choice overrides the remembered view. Rebuild the programme for the filtered set, restart from act 0 of the new programme, reset the camera to the new act-0 default, and restart the cycle/audio on sheet close. Reduced motion stays still and silent.
 - Share links keep their existing format: they encode the trips visible at the current cutoff, which is now the active filtered set. A recipient sees that subset as their full set; no new URL parameter. Exports use the active trips; video cache is invalidated.
 
 ## Data and state
@@ -37,8 +37,8 @@ New `src/data/timeframe.ts`:
 ## UI
 
 - Add `COPY.timeframe`: label "Timeframe", note "Counted back from your latest ride.", options labels, summary template and insight formatting helper (no new UI strings hardcoded in the sheet).
-- At the **top of the More sheet**, before Share and export, add a labelled radiogroup with the three segment buttons (full labels visible), matching the existing Image ratio/Story length controls with 44px touch targets, ids `timeframe-all`, `timeframe-1y`, `timeframe-6m`, `data-timeframe` attributes and arrow-key support.
-- Under it show `n of N rides · YYYY.MM – YYYY.MM` (or `N rides` when the range equals all), then the active view's existing `storyInsight` line (prefix with the view label), using mono/note styles. Counts and insights update live while the sheet stays open; artwork is visible after closing the sheet.
+- At the **top of the More sheet**, before Share and export, add a labelled radiogroup with the three segment buttons. Visible labels are All time, 12 months and 6 months; accessible names are All time, Last 12 months and Last 6 months (each accessible name contains its visible label). It matches the existing Image ratio/Story length controls with 44px touch targets, ids `timeframe-all`, `timeframe-1y`, `timeframe-6m`, `data-timeframe` attributes and arrow-key support. The radios are disabled while a video export is busy.
+- Under it show `n of N rides · YYYY.MM – YYYY.MM` (or `N rides` when the range equals all), then the active view's existing `storyInsight` line (prefix with the view label), using mono/note styles. Counts and insights update live while the sheet stays open; artwork is visible after closing the sheet. A view-fallback explanation is shown inside the sheet while it is open; the normal notice starts only after the sheet closes.
 - The status strip's existing date range updates automatically from filtered trips. No new dock control; keep art-only mode unchanged.
 - Add `onTimeframe(id)` to `SheetHandlers`; wire from actions and call `sheet.refresh()`. Preserve focus on the active segment after refresh.
 
