@@ -9,7 +9,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-**A year of rides, drawn as an instrument that plays itself.** TRIPFIELD turns an Uber or Bolt trip export into an endless, audio-reactive 3D data artwork that runs entirely in your browser. No account. No upload. No trip data leaves your device.
+**A year of rides, or all of them, drawn as an instrument that plays itself.** TRIPFIELD turns an Uber or Bolt trip export into an endless, audio-reactive 3D data artwork that runs entirely in your browser. No account. No upload. No trip data leaves your device.
 
 ## Six views of the same rides
 
@@ -17,7 +17,7 @@
   <img src="docs/assets/readme-views.webp" alt="Six TRIPFIELD views: ROOTS, CANOPY, HELIOTROPE, BLOOMCLOCK, RINGS and FIELD LOG" width="100%">
 </p>
 
-Every export is read once and composed into six views: **ROOTS** for routes, **CANOPY** for places, **HELIOTROPE** for bearing and hour, **BLOOMCLOCK** for weekday and time, **RINGS** for distance and **FIELD LOG** for fare records. Each view draws the same rides through a different lens, then builds a programme from 44 procedural art forms and 12 finishes. The piece plays itself, indefinitely, with procedural sound off until you ask for it.
+Every export is read once and composed into six views: **ROOTS** for routes, **CANOPY** for places, **HELIOTROPE** for bearing and hour, **BLOOMCLOCK** for weekday and time, **RINGS** for distance and **FIELD LOG** for fare records. Each view draws the same rides through a different lens, then builds a programme from 44 procedural art forms and 12 finishes. In **More**, the **Timeframe** control can grow **All time**, the **last 12 months** or the **last 6 months**, counted back from your latest ride; the artwork, insight and exports follow the chosen rides. The piece plays itself, indefinitely, with procedural sound off until you ask for it.
 
 *Screenshots show the built-in synthetic sample data, not the author's rides.*
 
@@ -61,7 +61,7 @@ Open the dev server, choose `tests/fixtures/sample-uber.zip` or `tests/fixtures/
 - **Rendering:** custom Three.js layer for depth-graded points, lines and 3D typographic glyphs, with a cinematic camera, cross-dissolves and a procedural noise pass.
 - **Sound:** a procedural Web Audio score with per-view scales, ride-driven notes, risers and sub drops. Off by default.
 - **Exports:** opt-in PNG stills, H.264/HEVC story videos, an HDR10 path where the browser supports HEVC Main10, and the native share sheet. All encoded in the tab.
-- **Build:** Vite, plain TypeScript and DOM, native Web Audio, no UI framework. Entry JS is about 186 KB gzip; art geometry, audio, exports and share decoding are local on-demand chunks.
+- **Build:** Vite, plain TypeScript and DOM, native Web Audio, no UI framework. Entry JS is about 188 KB gzip; art geometry, audio, exports and share decoding are local on-demand chunks.
 - **Data pipeline:** Uber and Bolt CSV/ZIP normalisation, strict parser limits, graceful gaps for missing fields. No external map tiles, no geocoding.
 
 Start with [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the system, [`docs/ART_GUIDE.md`](docs/ART_GUIDE.md) for how the artworks are built, and [`docs/adr/`](docs/adr/) for the decisions behind them.

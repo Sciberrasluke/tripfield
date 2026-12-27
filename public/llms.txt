@@ -16,7 +16,9 @@
 
 TRIPFIELD is a procedural data artwork, not a dashboard. A visitor's export becomes root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs and specimen type. Distance, time, fare and direction become part of the form rather than a chart. The piece autoplays with a slow cinematic camera and an endless generative score.
 
-Each export selects a personal programme: a small set of art forms for each view, three finishes for each form, and an endless cycle through the results. The same export always produces the same programme.
+Each export selects a personal programme: a small set of art forms for each view, three finishes for each form, and an endless cycle through the results. The same export and timeframe always produce the same programme.
+
+A Timeframe control in the More interface filters the active data to All time, the last 12 months or the last 6 months, counted back from the newest ride in the export. Changing it re-derives the artwork, programme, view availability, ride count, date span, insight, audio and exports. The choice is session-only and resets to All time on reload.
 
 ## Six views
 

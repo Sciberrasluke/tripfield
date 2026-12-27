@@ -6,12 +6,14 @@
  */
 import type { AppState, SheetName } from '../app/store';
 import type { TiltState } from '../render/tilt';
-import { COPY } from './copy';
+import { COPY, CHIP_NAMES } from './copy';
+import { storyInsight } from '../data/insights';
+import { TIMEFRAME_IDS, isTimeframeId, type TimeframeId } from '../data/timeframe';
 import { onboardingHtml, setOnboardingTab } from './onboarding';
 import { STORY_DURATIONS, type StoryDuration } from '../render/storyConfig';
 import { IMAGE_RATIOS, isImageRatio, type ImageRatio } from '../render/imageConfig';
 
-export interface SheetContext { state: AppState; reduced: boolean; tiltState: TiltState; tiltInsecure?: boolean; videoOk: boolean; hdrOk?: boolean; hdrComplete?: boolean; storyHdr?: boolean; storySec: StoryDuration; imageRatio: ImageRatio }
+export interface SheetContext { state: AppState; reduced: boolean; tiltState: TiltState; tiltInsecure?: boolean; videoOk: boolean; hdrOk?: boolean; hdrComplete?: boolean; storyHdr?: boolean; storySec: StoryDuration; imageRatio: ImageRatio; fallbackNotice?: string }
 
 export interface SheetHandlers {
   getContext(): SheetContext;
@@ -28,6 +30,7 @@ export interface SheetHandlers {
   onStoryRange?(hdr: boolean): void;
   onStoryDuration?(sec: StoryDuration): void;
   onImageRatio?(ratio: ImageRatio): void;
+  onTimeframe(id: TimeframeId): void;
 }
 
 export interface SheetView {
@@ -43,12 +46,72 @@ export interface SheetView {
   name(): SheetName | null;
 }
 
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+/** Trip-derived text (city, product, currency) must never reach innerHTML unescaped. */
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => ESC[ch] ?? ch);
+}
+
 function head(title: string): string {
   return `<div class="sheet-grip" data-grip aria-hidden="true"><span></span></div>
     <div class="sheet-head"><h2 id="sheet-title" tabindex="-1">${title}</h2><button type="button" class="sheet-x" data-sheet-close aria-label="${COPY.sheet.close}">×</button></div>`;
 }
 
-function moreHtml(ctx: SheetContext): string {
+/** UTC month stamp for the timeframe summary: YYYY.MM. */
+function utcMonth(ms: number): string {
+  const date = new Date(ms);
+  return `${date.getUTCFullYear()}.${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Live summary line: active rides against the full export, plus the active UTC month span. */
+export function timeframeSummary(state: AppState): string {
+  const active = state.trips ?? [];
+  const total = Math.max(state.allTrips?.length ?? 0, active.length);
+  if (active.length === 0 || total === 0) return COPY.timeframe.empty;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const trip of active) {
+    if (!Number.isFinite(trip.t0)) continue;
+    if (trip.t0 < lo) lo = trip.t0;
+    if (trip.t0 > hi) hi = trip.t0;
+  }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return COPY.timeframe.empty;
+  return COPY.timeframe.summary(active.length, total, utcMonth(lo), utcMonth(hi));
+}
+
+/** Active view label plus the story insight for the active trips; empty when there are no trips. */
+export function timeframeInsight(state: AppState): string {
+  const trips = state.trips ?? [];
+  if (trips.length === 0) return '';
+  const view = CHIP_NAMES[state.presetId] ?? '';
+  const text = storyInsight(state.presetId, trips);
+  if (!text) return view;
+  return view ? COPY.timeframe.insight(view, text) : text;
+}
+
+function timeframeHtml(ctx: SheetContext): string {
+  const current: TimeframeId = isTimeframeId(ctx.state.timeframe) ? ctx.state.timeframe : 'all';
+  const summary = timeframeSummary(ctx.state);
+  const insight = timeframeInsight(ctx.state);
+  const fallback = (ctx.fallbackNotice ?? '').trim();
+  const segments = TIMEFRAME_IDS.map((id) => {
+    const on = id === current;
+    return `<button type="button" class="sheet-dur${on ? ' is-on' : ''}" id="timeframe-${id}" role="radio" aria-checked="${on ? 'true' : 'false'}" tabindex="${on ? '0' : '-1'}" data-timeframe="${id}" aria-label="${COPY.timeframe.options[id]}">${COPY.timeframe.compact[id]}</button>`;
+  }).join('');
+  const describedBy = ['timeframe-note', 'timeframe-summary', insight ? 'timeframe-insight' : '', fallback ? 'timeframe-fallback' : ''].filter(Boolean).join(' ');
+  return `<section class="sheet-section">
+      <div class="sheet-tf-row">
+        <span class="sheet-dur-label" id="timeframe-label">${COPY.timeframe.label}</span>
+        <div class="sheet-dur-group sheet-tf-group" role="radiogroup" aria-labelledby="timeframe-label" aria-describedby="${describedBy}">${segments}</div>
+      </div>
+      <p class="sheet-note" id="timeframe-note">${COPY.timeframe.note}</p>
+      <p class="sheet-status mono sheet-tf-summary" id="timeframe-summary" role="status" aria-live="polite">${escapeHtml(summary)}</p>
+      <p class="sheet-note mono sheet-tf-insight" id="timeframe-insight"${insight ? '' : ' hidden'}>${escapeHtml(insight)}</p>
+      ${fallback ? `<p class="sheet-note sheet-tf-fallback" id="timeframe-fallback" role="status">${escapeHtml(fallback)}</p>` : ''}
+    </section>`;
+}
+
+export function moreHtml(ctx: SheetContext): string {
   const t = ctx.tiltState;
   const on = t === 'on' || t === 'calibrating';
   let tilt = '';
@@ -86,6 +149,7 @@ function moreHtml(ctx: SheetContext): string {
   }
   const led = ctx.state.led;
   return `${head(COPY.more.title)}
+    ${timeframeHtml(ctx)}
     <section class="sheet-section" aria-label="${COPY.sheet.shareExport}">
       <div class="sheet-dur-row">
         <span class="sheet-dur-label" id="image-ratio-label">${COPY.sheet.imageRatio}</span>
@@ -151,7 +215,7 @@ export function createSheet(app: HTMLElement, h: SheetHandlers): SheetView {
   const dialog = document.createElement('dialog');
   dialog.id = 'sheet';
   dialog.setAttribute('aria-labelledby', 'sheet-title');
-  dialog.innerHTML = `<div class="sheet-plate" data-plate></div>`;
+  dialog.innerHTML = `<div class="sheet-plate" data-plate></div><div id="sheet-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>`;
   app.append(dialog);
   const plate = dialog.querySelector<HTMLElement>('[data-plate]')!;
   let current: SheetName | null = null;
@@ -164,6 +228,7 @@ export function createSheet(app: HTMLElement, h: SheetHandlers): SheetView {
   plate.addEventListener('scroll', syncScrollCue, { passive: true });
 
   let lastVideoStatus = '';
+  let lastAnnounced = '';
   let videoBusy = false;
   let videoOkNow = true;
   let hdrOkNow = false;
@@ -192,6 +257,10 @@ export function createSheet(app: HTMLElement, h: SheetHandlers): SheetView {
       if (videoBusy || !videoOkNow) shareRow.setAttribute('disabled', '');
       else shareRow.removeAttribute('disabled');
     }
+    for (const btn of plate.querySelectorAll<HTMLButtonElement>('[data-timeframe]')) {
+      if (videoBusy) btn.setAttribute('disabled', '');
+      else btn.removeAttribute('disabled');
+    }
   };
 
   const render = (name: SheetName, keepScroll: boolean): void => {
@@ -210,6 +279,20 @@ export function createSheet(app: HTMLElement, h: SheetHandlers): SheetView {
     plate.scrollTop = prevScroll;
     paintVideoStatus();
     syncScrollCue();
+    const announcer = dialog.querySelector<HTMLElement>('#sheet-announcer');
+    if (announcer) {
+      const summary = name === 'more' ? plate.querySelector('#timeframe-summary')?.textContent ?? '' : '';
+      const insight = name === 'more' ? plate.querySelector('#timeframe-insight')?.textContent ?? '' : '';
+      const fallback = name === 'more' ? plate.querySelector('#timeframe-fallback')?.textContent ?? '' : '';
+      const announce = [summary, insight, fallback].filter(Boolean).join('. ');
+      if (announce && announce !== lastAnnounced) {
+        lastAnnounced = announce;
+        announcer.textContent = announce;
+      } else if (!announce) {
+        lastAnnounced = '';
+        announcer.textContent = '';
+      }
+    }
     if (hadFocus) {
       const again = focusId ? plate.querySelector<HTMLElement>(`[id="${focusId}"]`) : null;
       if (again && !(again as HTMLButtonElement).disabled) again.focus({ preventScroll: true });
@@ -247,6 +330,16 @@ export function createSheet(app: HTMLElement, h: SheetHandlers): SheetView {
     if (target.closest('#about-open')) { openers.about = 'about-open'; h.onAbout(); return; }
     if (target.closest('#share-app')) { h.onShare(); return; }
     if (target.closest('#save-image')) { h.onSaveImage(); return; }
+    const timeframeBtn = target.closest<HTMLButtonElement>('[data-timeframe]');
+    if (timeframeBtn) {
+      if (timeframeBtn.disabled) return;
+      const id = timeframeBtn.dataset.timeframe;
+      if (!isTimeframeId(id)) return;
+      // The controller refreshes the sheet from state after dispatching (or rejects while an
+      // export is busy), so the controls never paint a selection the store did not accept.
+      h.onTimeframe(id);
+      return;
+    }
     const ratioBtn = target.closest<HTMLButtonElement>('[data-image-ratio]');
     if (ratioBtn) {
       const ratio = ratioBtn.dataset.imageRatio;
@@ -437,6 +530,9 @@ export function createSheet(app: HTMLElement, h: SheetHandlers): SheetView {
     close() {
       current = null;
       lastVideoStatus = '';
+      lastAnnounced = '';
+      const announcer = dialog.querySelector<HTMLElement>('#sheet-announcer');
+      if (announcer) announcer.textContent = '';
       for (const key of Object.keys(openers) as SheetName[]) delete openers[key];
       dragging = false;
       plate.style.transition = '';
