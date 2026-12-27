@@ -1,0 +1,24 @@
+/* Static no-JS / pre-hydration content. Hidden from normal visitors as soon as main.ts
+ * clears #app; kept legible and on-brand for crawlers and visitors without JavaScript. */
+/* Hide the readable fallback while the JavaScript app boots. /js-flag.js sets the class before
+ * first paint, so it never flashes on a cold load; no-JS visitors and crawlers still get it. */
+.js .seo-fallback{display:none;}
+.seo-fallback{position:absolute;inset:0;overflow:auto;max-width:none;margin:0 auto;padding:clamp(28px,7vw,88px) max(22px,env(safe-area-inset-right,0px)) 64px max(22px,env(safe-area-inset-left,0px));
+  background:var(--void);color:var(--ink);font-family:var(--sans);line-height:1.55;}
+.seo-fallback > *{max-width:680px;margin-left:auto;margin-right:auto;}
+.seo-fallback .seo-brand{font-family:var(--sans);font-weight:800;font-stretch:112%;font-size:clamp(38px,9vw,64px);line-height:.92;letter-spacing:-.02em;
+  color:var(--acid);margin-top:0;margin-bottom:14px;text-shadow:0 0 14px rgba(200,255,30,.22);}
+.seo-fallback h1{font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(30px,6vw,52px);line-height:1.02;letter-spacing:.003em;
+  color:var(--ink);margin:0 auto 22px;}
+.seo-fallback .seo-lede{font-size:clamp(16px,2.2vw,19px);line-height:1.5;color:var(--ink);opacity:.9;margin:0 auto 34px;text-wrap:balance;}
+.seo-fallback section{margin:0 auto 28px;}
+.seo-fallback h2{font-family:var(--mono);font-weight:500;font-size:11px;line-height:1.4;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);
+  margin:0 auto 10px;padding-top:18px;border-top:1px solid var(--rule);}
+.seo-fallback p{margin:0 auto 12px;font-size:15px;line-height:1.65;color:var(--ink);opacity:.88;}
+.seo-fallback section p{max-width:680px;}
+.seo-fallback ul,.seo-fallback ol{margin:0 auto 12px;padding-left:1.25em;font-size:15px;line-height:1.65;color:var(--ink);opacity:.88;}
+.seo-fallback li{margin:0 0 7px;}
+.seo-fallback strong{font-weight:600;color:var(--ink);}
+.seo-fallback a{color:var(--acid);text-decoration:underline;text-decoration-color:var(--rule-hi);text-underline-offset:4px;}
+.seo-fallback .seo-foot{font-family:var(--mono);font-weight:400;font-size:10px;line-height:1.65;letter-spacing:.02em;color:var(--ink-dim);opacity:1;
+  margin-top:34px;padding-top:16px;border-top:1px solid var(--rule);max-width:680px;}
