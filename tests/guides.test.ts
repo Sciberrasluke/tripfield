@@ -109,7 +109,7 @@ describe('static guide pages', () => {
 
       it('renders as static HTML with no executable scripts or inline code', () => {
         expect(page).not.toContain('—');
-        const scripts = [...page.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+        const scripts = [...page.matchAll(/<\s*script\b[^>]*>/gi)].map((m) => m[0]);
         expect(scripts).toHaveLength(1);
         expect(scripts[0]).toContain('type="application/ld+json"');
         expect(page).not.toMatch(/\son[a-z]+\s*=/i);
@@ -155,13 +155,15 @@ describe('static guide pages', () => {
       });
 
       it('opens external links safely in a new tab', () => {
-        const anchors = [...page.matchAll(/<a\s[^>]*href="(https?:\/\/[^"]+)"[^>]*>/g)];
+        const anchors = [...page.matchAll(/<a\s[^>]*href="(https?:\/\/[^"]+)"[^>]*>/gi)];
         expect(anchors.length).toBeGreaterThan(2);
+        const siteOrigin = new URL(SITE).origin;
         for (const [tag, href] of anchors) {
-          if (href.startsWith(SITE)) continue;
+          const parsed = new URL(href);
+          if (parsed.origin === siteOrigin) continue;
           expect(tag, href).toContain('target="_blank"');
           expect(tag, href).toContain('rel="noopener noreferrer"');
-          expect(href.startsWith('https://'), href).toBe(true);
+          expect(parsed.protocol, href).toBe('https:');
         }
         expect(page).not.toMatch(/http:\/\//);
       });
