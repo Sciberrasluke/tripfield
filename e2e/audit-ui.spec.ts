@@ -13,7 +13,7 @@ test.describe('short landscape interface', () => {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.goto('/?intro=off');
     await expect(page.locator('#boot')).toBeVisible();
-    const linkH = await page.locator('.boot-legal a').evaluate((el) => el.getBoundingClientRect().height);
+    const linkH = await page.locator('.boot-legal a[href="/privacy"]').evaluate((el) => el.getBoundingClientRect().height);
     expect(linkH).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => {
       const b = document.querySelector('#boot')!;
@@ -146,7 +146,7 @@ test.describe('narrow 320 screen', () => {
   test('legal link has a 44px target and chips stay at 10px without overflow', async ({ page }) => {
     await page.goto('/?intro=off');
     await expect(page.locator('#boot')).toBeVisible();
-    const link = page.locator('.boot-legal a');
+    const link = page.locator('.boot-legal a[href="/privacy"]');
     await expect(link).toBeVisible();
     expect(await link.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => {

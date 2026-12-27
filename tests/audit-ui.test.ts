@@ -114,6 +114,25 @@ describe('UI audit regressions', () => {
     }
   });
 
+  it('links Instagram and GitHub from the landing footer, More sheet and privacy page', () => {
+    expect(COPY.links.instagram.url).toBe('https://www.instagram.com/sciberrasluke/');
+    expect(COPY.links.github.url).toBe('https://github.com/Sciberrasluke/tripfield');
+    const boot = read('src/ui/boot.ts');
+    expect(boot).toContain('COPY.links.instagram.url');
+    expect(boot).toContain('COPY.links.github.url');
+    expect(boot).toContain('class="boot-links"');
+    const sheet = read('src/ui/sheet.ts');
+    expect(sheet).toContain('id="instagram-link"');
+    expect(sheet).toContain('id="github-link"');
+    expect(sheet).toContain('aria-label="${COPY.links.elsewhere}"');
+    for (const file of ['index.html', 'public/privacy.html']) {
+      const page = read(file);
+      expect(page).toContain('https://www.instagram.com/sciberrasluke/');
+      expect(page).toContain('https://github.com/Sciberrasluke/tripfield');
+      expect(page).toContain('rel="noopener noreferrer"');
+    }
+  });
+
   it('privacy.css gives links 44px touch targets without changing desktop flow', () => {
     const css = read('public/privacy.css');
     expect(css).toMatch(/\.skip-link\{[\s\S]*?min-height:44px;[\s\S]*?\}/);

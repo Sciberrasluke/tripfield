@@ -122,6 +122,12 @@ function moreHtml(ctx: SheetContext): string {
     <section class="sheet-section">
       <button type="button" class="sheet-row" id="about-open"><span>${COPY.sheet.about}</span><span class="sheet-val" aria-hidden="true">→</span></button>
     </section>
+    <section class="sheet-section" aria-label="${COPY.links.elsewhere}">
+      <div class="sheet-links">
+        <a class="sheet-link" id="instagram-link" href="${COPY.links.instagram.url}" target="_blank" rel="noopener noreferrer"><span class="sheet-link-label">${COPY.links.instagram.label} <span aria-hidden="true">${COPY.links.open}</span></span><span class="sheet-link-meta">${COPY.links.instagram.meta}</span></a>
+        <a class="sheet-link" id="github-link" href="${COPY.links.github.url}" target="_blank" rel="noopener noreferrer"><span class="sheet-link-label">${COPY.links.github.label} <span aria-hidden="true">${COPY.links.open}</span></span><span class="sheet-link-meta">${COPY.links.github.meta}</span></a>
+      </div>
+    </section>
     <p class="sheet-foot">${COPY.more.localOnly}</p>`;
 }
 

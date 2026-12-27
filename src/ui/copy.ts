@@ -37,6 +37,12 @@ const INTRO_FLOWER = String.raw`                    + +
 
 export const COPY = {
   app: { name: 'TRIPFIELD', version: __APP_VERSION__ },
+  links: {
+    elsewhere: 'Instagram and GitHub',
+    open: '↗',
+    instagram: { label: 'Instagram', meta: '@sciberrasluke', url: 'https://www.instagram.com/sciberrasluke/' },
+    github: { label: 'GitHub', meta: 'Source code', url: 'https://github.com/Sciberrasluke/tripfield' },
+  },
   boot: {
     stripLeft: '',
     waiting: 'WAITING FOR FILE',

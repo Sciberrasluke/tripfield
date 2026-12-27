@@ -47,6 +47,8 @@ describe('privacy policy page', () => {
       'Artwork, code and text',
       'trademarks of their respective owners',
       'hello@sciberrasluke.com',
+      'https://www.instagram.com/sciberrasluke/',
+      'https://github.com/Sciberrasluke/tripfield',
     ]) {
       expect(html.toLowerCase(), phrase).toContain(phrase.toLowerCase());
     }
@@ -64,7 +66,7 @@ describe('privacy policy page', () => {
       expect(statSync(file).size).toBeGreaterThan(5000);
     }
     expect(css).not.toMatch(/https?:\/\//);
-    expect(html).not.toMatch(/https?:\/\/(?!tripfield\.art\/)/);
+    expect(html).not.toMatch(/https?:\/\/(?!tripfield\.art\/|www\.instagram\.com\/sciberrasluke\/|github\.com\/Sciberrasluke\/tripfield)/);
   });
 
   it('links to the policy from the artwork and the colour scheme keeps the no-dash rule', () => {
