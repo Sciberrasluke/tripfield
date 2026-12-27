@@ -1,0 +1,7 @@
+City name,Country,Currency,Destination address,Destination latitude,Destination longitude,Fail reason,Order identifier,Payment method,Pickup address,Pickup latitude,Pickup longitude,Price,Ride ended,Ride started,Status
+Tallinn,Estonia,EUR,Viru valjak 4,59.4375,24.7530,,b-001,Card,Viru keskus,59.4340,24.7570,6.40,2025-05-01 08:26:00,2025-05-01 08:10:00,completed
+Tallinn,Estonia,EUR,Telliskivi 60,59.4300,24.7320,,b-002,Card,Kadriorg,59.4380,24.7910,8.20,2025-05-02 22:19:00,2025-05-02 22:05:00,completed
+Tartu,Estonia,EUR,Raatuse 2,58.3780,26.7220,,b-003,Cash,Turu 1,58.3776,26.7290,5.10,2025-05-03 12:20:00,2025-05-03 12:00:00,completed
+Tartu,Estonia,EUR,Riia 10,58.3860,26.7080,Driver cancelled,b-004,Card,Turu 1,58.3776,26.7290,0.00,2025-05-04 09:30:00,2025-05-04 09:10:00,cancelled
+Lisbon,Portugal,EUR,Belem,38.6970,-9.2060,,b-005,Card,Praca do Comercio,38.7075,-9.1360,12.50,2025-05-06 17:45:00,2025-05-06 17:20:00,completed
+London,United Kingdom,,Soho,51.5136,-0.1365,,b-006,Card,Kings Cross,51.5308,-0.1238,,2025-05-08 19:30:00,2025-05-08 19:05:00,completed

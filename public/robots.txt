@@ -1,0 +1,5 @@
+# TRIPFIELD is a single-page generative artwork. Search engines and AI agents are welcome to read and cite it.
+User-agent: *
+Allow: /
+
+Sitemap: https://tripfield.art/sitemap.xml

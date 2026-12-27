@@ -1,0 +1,50 @@
+# TRIPFIELD
+
+> TRIPFIELD is a free, browser-based generative artwork by Luke Sciberras that grows from a visitor's own ride history. Six views turn rides into an endless floral sci-fi 3D world with procedural sound.
+
+## Key facts
+
+- Name: TRIPFIELD
+- Creator: Luke Sciberras, independent filmmaker and artist
+- URL: https://tripfield.art/
+- Price: free, no account required
+- Medium: generative art, data art, real-time WebGL, procedural Web Audio
+- Launched: December 2026
+- Independence: not affiliated with, endorsed by or sponsored by Uber Technologies, Inc. or Bolt. Uber and Bolt are trademarks of their respective owners. Use of an Uber or Bolt export remains subject to that provider's terms and privacy policy.
+
+## What it is
+
+TRIPFIELD is a procedural data artwork, not a dashboard. A visitor's export becomes root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs and specimen type. Distance, time, fare and direction become part of the form rather than a chart. The piece autoplays with a slow cinematic camera and an endless generative score.
+
+Each export selects a personal programme: a small set of art forms for each view, three finishes for each form, and an endless cycle through the results. The same export always produces the same programme.
+
+## Six views
+
+- ROOTS: routes and paths, from root systems and vines to lily pads, grassways and bouquets.
+- CANOPY: pickup places, from canopy structures and glasshouses to meadows, mushroom caps and city constellations.
+- HELIOTROPE: direction and bearing, from dandelion clocks and compass roses to armillaries and seed spheres.
+- BLOOMCLOCK: weekday and hour rhythms, from calendar beds and double helices to tidepools and phyllotaxis blooms.
+- RINGS: cumulative distance, from growth rings and spiral stairs to seedpods and herbarium rotundas.
+- FIELD LOG: every ride as a line on a printed record, a specimen card of the trip.
+
+## How to experience it
+
+1. Open https://tripfield.art/ in a current browser.
+2. Choose an Uber export ZIP or CSV from https://privacy.uber.com/ or a Bolt rider export ZIP from https://bolt.eu/en/privacy/rider-data-export/, or press "Use randomly generated data" to see the artwork immediately with a synthetic sample. Only Uber and Bolt exports are accepted.
+3. Watch, orbit and listen. Open the interface for view chips, the legend, sound, still image export and a 9:16 story video export.
+
+## Privacy and data
+
+Trip data stays on the visitor's device. Parsing, rendering, audio and exports all run in the browser. There is no backend, no upload of trip data, no account, no cookies and no trip-data storage. Only cookieless, anonymous Cloudflare page analytics run on the site.
+
+## Technical details
+
+- Static single-page site on Cloudflare Workers static assets, served at https://tripfield.art/
+- Built with Vite, TypeScript, Three.js and native Web Audio
+- Artwork: one HTML page, one main JavaScript bundle, no router, no reloads; a separate static page at https://tripfield.art/privacy holds the privacy policy
+- Local fonts, strict Content-Security-Policy, no external images or trackers
+
+## Main page
+
+- [TRIPFIELD](https://tripfield.art/): open the generative artwork in a browser
+- [Privacy and legal](https://tripfield.art/privacy): how TRIPFIELD handles trip data and the legal disclaimers

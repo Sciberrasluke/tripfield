@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the artwork, interface or build is not working.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privacy first:** never attach a real Uber or Bolt export, a real share link or personal trip data. Use `tests/fixtures/` or the built-in random sample. Security or privacy vulnerabilities belong in a private advisory, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open https://tripfield.art
+        2. Choose the random sample / synthetic fixture
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser, device and version
+      placeholder: Chrome 142 on Windows 11 / Safari on iPhone 15
+    validations:
+      required: true
+  - type: dropdown
+    id: data
+    attributes:
+      label: Which data did you use?
+      options:
+        - Built-in random sample
+        - Synthetic fixture in the repository
+        - A real export (do not attach it)
+        - No export loaded yet
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have not attached a real export, share link or personal trip data.
+          required: true

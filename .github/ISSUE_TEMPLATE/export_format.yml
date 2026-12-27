@@ -1,0 +1,44 @@
+name: Export format issue
+description: An Uber or Bolt export does not load, or a field is not read as expected.
+title: "export: "
+labels: ["export"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste trip rows.** Share only the provider, export name/type and the CSV header row. No names, dates, cities, fares or coordinates. Security or privacy issues belong in a private advisory.
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider
+      options:
+        - Uber
+        - Bolt
+    validations:
+      required: true
+  - type: input
+    id: variant
+    attributes:
+      label: Export name or variant
+      placeholder: e.g. Rider/lifetime trips ZIP, Order history/rides.csv
+    validations:
+      required: true
+  - type: textarea
+    id: header
+    attributes:
+      label: Header row only
+      description: Paste the column names only, with no values.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: What does TRIPFIELD say?
+      placeholder: The on-screen message, if any.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have shared only the header row and no trip data.
+          required: true
