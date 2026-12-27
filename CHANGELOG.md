@@ -2,6 +2,11 @@
 
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
+## v2.44.0 (28 December 2026)
+
+- Added Instagram and GitHub links across the public pages: an Elsewhere section in the More sheet, links in the landing footer, links in the no-JavaScript fallback and privacy page footer, profile links in `llms.txt`, and identity links in the Person structured data.
+- No new network requests: these are ordinary outbound links with `rel="noopener noreferrer"`, opened in a new tab. The local-only app and strict CSP are unchanged.
+
 ## v2.43.1 (27 December 2026)
 
 Public repository preparation and privacy cleanup.

@@ -57,6 +57,7 @@ describe('SEO and agent discovery metadata', () => {
     expect(types).toEqual(['WebSite', 'Person', 'WebPage', 'VisualArtwork']);
     const person = data['@graph'].find((n) => n['@type'] === 'Person');
     expect(person?.name).toBe('Luke Sciberras');
+    expect(person?.sameAs).toEqual(['https://www.instagram.com/sciberrasluke/', 'https://github.com/Sciberrasluke/tripfield']);
     const art = data['@graph'].find((n) => n['@type'] === 'VisualArtwork');
     expect(art?.name).toBe('TRIPFIELD');
     expect(art?.image).toBe('https://tripfield.art/og.png?v=2');

@@ -48,3 +48,5 @@ Trip data stays on the visitor's device. Parsing, rendering, audio and exports a
 
 - [TRIPFIELD](https://tripfield.art/): open the generative artwork in a browser
 - [Privacy and legal](https://tripfield.art/privacy): how TRIPFIELD handles trip data and the legal disclaimers
+- [Source code on GitHub](https://github.com/Sciberrasluke/tripfield): the public repository, licence and privacy audit notes
+- [Luke Sciberras on Instagram](https://www.instagram.com/sciberrasluke/): the artist's profile

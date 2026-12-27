@@ -60,7 +60,8 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
   const root = document.createElement('main');
   root.id = 'boot';
   root.setAttribute('aria-label', COPY.app.name);
-  const legalHtml = COPY.boot.legal.map((line) => `<p>${line}</p>`).join('') + '<p><a href="/privacy">Privacy and legal</a></p>';
+  const legalHtml = COPY.boot.legal.map((line) => `<p>${line}</p>`).join('')
+    + `<p class="boot-links"><a href="/privacy">Privacy and legal</a><a href="${COPY.links.instagram.url}" target="_blank" rel="noopener noreferrer">${COPY.links.instagram.label}</a><a href="${COPY.links.github.url}" target="_blank" rel="noopener noreferrer">${COPY.links.github.label}</a></p>`;
   root.innerHTML = `<canvas id="boot-field" aria-hidden="true"></canvas>
     <div class="boot-inner">
       <div class="boot-final">
@@ -74,7 +75,7 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
           <button id="howto" type="button">${COPY.boot.howto}</button>
         </div>
       </div>
-      <footer class="boot-legal" aria-label="${COPY.boot.brand} legal and privacy">${legalHtml}</footer>
+      <footer class="boot-legal" aria-label="${COPY.boot.brand} legal, privacy and links">${legalHtml}</footer>
     </div>`;
 
   app.append(strip, root);

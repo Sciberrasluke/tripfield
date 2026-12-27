@@ -72,6 +72,11 @@ test('uploading plays itself: live movement label, advancing date, no play/scrub
   await expect(page.locator('#sheet')).toBeVisible();
   await expect(page.locator('#sheet-title')).toHaveText('More');
   await expect(page.locator('#sheet')).toContainText('Local only. Trip data never leaves this device.');
+  await expect(page.locator('#instagram-link')).toHaveAttribute('href', 'https://www.instagram.com/sciberrasluke/');
+  await expect(page.locator('#instagram-link')).toHaveAttribute('target', '_blank');
+  await expect(page.locator('#instagram-link')).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.locator('#github-link')).toHaveAttribute('href', 'https://github.com/Sciberrasluke/tripfield');
+  await expect(page.locator('#github-link')).toHaveAttribute('target', '_blank');
   await page.goBack();
   await expect(page.locator('#sheet')).not.toBeVisible();
 
