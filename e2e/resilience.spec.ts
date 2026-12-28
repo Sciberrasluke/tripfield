@@ -85,7 +85,7 @@ test('a single-trip export opens, explains itself, disables replay and still ren
   await expect(page.locator('#notice-text')).toHaveText('Only 1 ride in this export. Some views will look sparse.');
   await expect(page.locator('#play')).toHaveCount(0);
   await expect(page.locator('#scrub')).toHaveCount(0);
-  await expect(page.locator('#date')).toHaveText('2025.01.02');
+  await expect(page.locator('#stripRange')).toHaveText('2025.01.02');
   await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);
   for (const id of ['city', 'compass', 'clock', 'odo', 'receipt', 'roads']) {
     await page.click(`[data-preset="${id}"]`);

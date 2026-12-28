@@ -37,7 +37,7 @@ test('boot shows the waiting strip and the onboarding sheet opens from #howto; B
   await expect(page.locator('#sheet')).not.toBeVisible();
 });
 
-test('uploading plays itself: live movement label, advancing date, no play/scrub controls, six chips, More closes with Back', async ({ page }) => {
+test('uploading plays itself: live movement label, moving artwork, no play/scrub controls, six chips, More closes with Back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -55,8 +55,9 @@ test('uploading plays itself: live movement label, advancing date, no play/scrub
   await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);
   await expect(page.locator('#app')).toHaveClass(/is-playing/);
 
-  const date0 = (await page.textContent('#date')) ?? '';
-  await expect.poll(async () => (await page.textContent('#date')) ?? '', { timeout: 4000 }).not.toBe(date0);
+  const frame0 = await page.locator('#piece').screenshot();
+  await page.waitForTimeout(1200);
+  expect(Buffer.compare(frame0, await page.locator('#piece').screenshot())).not.toBe(0);
   await page.click('#notice-close').catch(() => {});
 
   for (const id of ['city', 'compass', 'clock', 'odo', 'receipt', 'roads']) {
@@ -155,8 +156,9 @@ test('a coordinate-less export starts on CLOCK and autoplays its reveal', async 
   await openUi(page);
   await expect(page.locator('#legend')).not.toBeEmpty();
   await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);
-  const first = (await page.textContent('#date')) ?? '';
-  await expect.poll(async () => (await page.textContent('#date')) ?? '', { timeout: 4000 }).not.toBe(first);
+  const first = await page.locator('#piece').screenshot();
+  await page.waitForTimeout(1200);
+  expect(Buffer.compare(first, await page.locator('#piece').screenshot())).not.toBe(0);
   await expect(page.locator('[data-preset="roads"]')).toBeDisabled();
   await expect(page.locator('[data-preset="city"]')).toBeDisabled();
   await expect(page.locator('[data-preset="compass"]')).toBeDisabled();

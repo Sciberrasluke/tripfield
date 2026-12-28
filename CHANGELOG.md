@@ -2,6 +2,10 @@
 
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
+## v2.46.1 (28 December 2026)
+
+- Simplified the top status strip: removed the live cutoff date, moved the trip date range to the right, and kept the view label on the left. The waiting state shows WAITING FOR FILE on the right. Reveal timing and data are unchanged; e2e checks now observe the rendered frame instead of the removed date.
+
 ## v2.46.0 (28 December 2026)
 
 - Added a **Timeframe** control at the top of the More sheet: All time, Last 12 months or Last 6 months, counted back from the newest ride in the export using UTC calendar months (inclusive boundary, day clamping). The default remains All time and nothing is stored; a reload returns to All time.

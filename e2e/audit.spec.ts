@@ -25,16 +25,16 @@ test.describe('mobile shell regressions', () => {
       };
       const prefix = document.querySelector('#stripPrefix') as HTMLElement | null;
       return {
-        notice: box('#notice'), dock: box('#art-dock'), left: box('#stripLeft'), mid: box('#stripRange'), right: box('#stripDate'),
+        notice: box('#notice'), dock: box('#art-dock'), left: box('#stripLeft'), range: box('#stripRange'),
         prefixDisplay: prefix ? getComputedStyle(prefix).display : '',
         chips: [...document.querySelectorAll('.chip')].map((c) => (c.textContent ?? '').trim()),
       };
     });
     expect(layout.notice && layout.dock && layout.notice.top).toBeGreaterThanOrEqual(layout.dock!.bottom + 8);
     expect(layout.prefixDisplay).toBe('none');
-    const l = layout.left!, m = layout.mid!, r = layout.right!;
-    expect(l.right).toBeLessThanOrEqual(m.left - 4);
-    expect(m.right).toBeLessThanOrEqual(r.left - 4);
+    const l = layout.left!, r = layout.range!;
+    expect(l.right).toBeLessThanOrEqual(r.left - 4);
+    expect(r.right).toBeLessThanOrEqual(390 - 8); // date range sits on the right, inside the safe padding
     expect(layout.chips).toEqual(['01 ROOTS', '02 CANOPY', '03 HELIOTROPE', '04 BLOOMCLOCK', '05 RINGS', '06 FIELD LOG']);
 
     // Long botanical names must not collide with the centred date range.
@@ -60,10 +60,10 @@ test.describe('mobile shell regressions', () => {
     await page.click('[data-preset="compass"]');
     const after = await page.evaluate(() => {
       const r = (sel: string) => { const b = document.querySelector(sel)!.getBoundingClientRect(); return { left: b.left, right: b.right }; };
-      return { left: r('#stripLeft'), mid: r('#stripRange'), right: r('#stripDate') };
+      return { left: r('#stripLeft'), range: r('#stripRange') };
     });
-    expect(after.left.right).toBeLessThanOrEqual(after.mid.left - 4);
-    expect(after.mid.right).toBeLessThanOrEqual(after.right.left - 4);
+    expect(after.left.right).toBeLessThanOrEqual(after.range.left - 4);
+    expect(after.range.right).toBeLessThanOrEqual(390 - 8);
     expect(errors).toEqual([]);
   });
 });

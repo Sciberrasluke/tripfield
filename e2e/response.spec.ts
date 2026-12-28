@@ -62,11 +62,9 @@ test('autoplay: the piece moves by itself (camera + reveal), shows its movement 
   await expect(page.locator('#play')).toHaveCount(0);
   await expect(page.locator('#scrub')).toHaveCount(0);
   const gl0 = await glPng(page);
-  const date0 = await page.textContent('#date');
   await page.waitForTimeout(1300);
   const gl1 = await glPng(page);
   expect(differs(gl0, gl1), 'autoplay changes the WebGL frame (camera/reveal/shader wave)').toBe(true);
-  expect(await page.textContent('#date')).not.toBe(date0);
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -112,11 +110,8 @@ test.describe('reduced motion', () => {
     await expect(page.locator('#app')).not.toHaveClass(/is-playing/);
     await expect(page.locator('#sound')).toBeDisabled();
     await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
-    const date0 = await page.textContent('#date');
-    expect(date0).toMatch(/^\d{4}\.\d{2}\.\d{2}$/);
     const gl0 = await glPng(page);
     await page.waitForTimeout(900);
-    expect(await page.textContent('#date')).toBe(date0);
     const gl1 = await glPng(page);
     expect(Buffer.compare(gl0, gl1), 'no motion under reduced motion').toBe(0);
     const legendBox = await page.locator('#legend').boundingBox();
@@ -131,13 +126,14 @@ test('opening a sheet pauses the autoplay loop behind it and closing resumes fro
   await page.click('#more');
   await expect(page.locator('#sheet')).toBeVisible();
   await expect(page.locator('#app')).not.toHaveClass(/is-playing/);
-  const date = await page.textContent('#date');
+  const paused = await glPng(page);
   await page.waitForTimeout(650);
-  expect(await page.textContent('#date')).toBe(date); // paused behind the sheet
+  expect(differs(paused, await glPng(page)), 'paused behind the sheet').toBe(false);
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).not.toBeVisible();
   await expect(page.locator('#app')).toHaveClass(/is-playing/);
-  await expect.poll(async () => (await page.textContent('#date')) ?? '', { timeout: 4000 }).not.toBe(date);
+  await page.waitForTimeout(900);
+  expect(differs(paused, await glPng(page)), 'resumes and changes the frame after closing').toBe(true);
 });
 
 test('LED quantise toggles the canvas class and aria-pressed without leaving More', async ({ page }) => {
@@ -235,9 +231,9 @@ test('switching reduced motion on mid-autoplay completes the artwork and stops t
   await expect(page.locator('#cycle-label')).toHaveText('STILL · FULL VIEW');
   await expect(page.locator('#app')).not.toHaveClass(/is-playing/);
   await expect(page.locator('#sound')).toBeDisabled();
-  const full = await page.textContent('#date');
+  const still = await glPng(page);
   await page.waitForTimeout(450);
-  expect(await page.textContent('#date')).toBe(full);
+  expect(differs(still, await glPng(page)), 'still frame under reduced motion').toBe(false);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(page.locator('#app')).toHaveClass(/is-playing/);
   await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);

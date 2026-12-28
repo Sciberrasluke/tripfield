@@ -1971,11 +1971,11 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
 
     if (s.phase === 'piece') {
       const stripMeta = getMeta(s.trips);
-      boot.setStripState('piece', `${COPY.strip.prefix} ${CHIP_NAMES[s.presetId]}`, s.cutoff, stripMeta.tMin, stripMeta.tMax);
+      boot.setStripState('piece', `${COPY.strip.prefix} ${CHIP_NAMES[s.presetId]}`, stripMeta.tMin, stripMeta.tMax);
       boot.setBusy(false);
       boot.setError(null);
     } else {
-      boot.setStripState('boot', COPY.boot.stripLeft, 0);
+      boot.setStripState('boot', COPY.boot.stripLeft);
       boot.setBusy(s.phase === 'parsing');
       if (prev && prev.phase === 'piece') {
         cycleActive = false;

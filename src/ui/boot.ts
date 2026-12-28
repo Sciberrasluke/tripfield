@@ -16,8 +16,6 @@ export interface BootView {
   input: HTMLInputElement;
   strip: HTMLElement;
   stripLeft: HTMLElement;
-  date: HTMLElement;
-  stripRight: HTMLElement;
   setError(kind: ErrorKind | null): void;
   setBusy(on: boolean): void;
   /** Change the activity label shown by the loading ring (export parsing vs sample generation). */
@@ -25,7 +23,7 @@ export interface BootView {
   /** Animate the upload loading ring to 100% before committing the piece. */
   finishUpload(): Promise<void>;
   setDisabled(on: boolean): void;
-  setStripState(kind: 'boot' | 'piece', left: string, dateMs: number, rangeMinMs?: number, rangeMaxMs?: number): void;
+  setStripState(kind: 'boot' | 'piece', left: string, rangeMinMs?: number, rangeMaxMs?: number): void;
   /** Run the page-load intro film; skipped under reduced motion / ?intro=off. */
   startIntro(): void;
   /** Abort the intro instantly and reveal the landing content (e.g. early file pick). */
@@ -54,8 +52,7 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
   strip.id = 'strip';
   strip.setAttribute('aria-label', COPY.aria.status);
   strip.innerHTML = `<span id="stripLeft" class="strip-slot strip-left"><span id="stripPrefix" class="strip-prefix"></span><span id="stripView"></span></span>
-    <span id="stripRange" class="strip-slot strip-mid"></span>
-    <span id="stripDate" class="strip-slot strip-right"><span id="date" class="date-odo" aria-live="off"></span></span>`;
+    <span id="stripRange" class="strip-slot strip-right"></span>`;
 
   const root = document.createElement('main');
   root.id = 'boot';
@@ -84,8 +81,6 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
   const stripLeft = strip.querySelector<HTMLElement>('#stripLeft')!;
   const stripPrefix = strip.querySelector<HTMLElement>('#stripPrefix')!;
   const stripView = strip.querySelector<HTMLElement>('#stripView')!;
-  const dateEl = strip.querySelector<HTMLElement>('#date')!;
-  const stripRight = strip.querySelector<HTMLElement>('#stripDate')!;
   const stripRange = strip.querySelector<HTMLElement>('#stripRange')!;
   const errorEl = root.querySelector<HTMLElement>('#error')!;
   const input = root.querySelector<HTMLInputElement>('#file-input')!;
@@ -122,48 +117,10 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
   };
 
   let hideTimer = 0;
-  let lastDate = '';
-  let dateStarted = false;
-  const canAnimate = (): boolean => dateStarted && !reduced();
 
-  const setDate = (text: string): void => {
-    if (text === lastDate) return;
-    const prev = lastDate;
-    lastDate = text;
-    if (!canAnimate() || prev.length !== text.length) {
-      dateEl.textContent = text;
-      return;
-    }
-    if (dateEl.childElementCount !== text.length) {
-      dateEl.textContent = '';
-      for (const ch of text) {
-        const sp = document.createElement('span');
-        sp.className = 'odo-ch';
-        sp.textContent = ch;
-        dateEl.append(sp);
-      }
-      return;
-    }
-    const spans = [...dateEl.children] as HTMLElement[];
-    const changed: HTMLElement[] = [];
-    for (let i = 0; i < spans.length; i++) {
-      if (spans[i].textContent === text[i]) continue;
-      const sp = spans[i];
-      sp.textContent = text[i];
-      sp.classList.remove('odo-roll');
-      changed.push(sp);
-    }
-    if (!changed.length) return;
-    // One layout read restarts the roll for every changed digit, instead of one per character.
-    void dateEl.offsetWidth;
-    changed.forEach((sp, k) => {
-      sp.style.setProperty('--roll-delay', `${k * 22}ms`);
-      sp.classList.add('odo-roll');
-    });
-  };
-
-  const setStripState = (kind: 'boot' | 'piece', left: string, dateMs: number, rangeMinMs?: number, rangeMaxMs?: number): void => {
-    // Keep the TRIPFIELD // prefix separate so narrow screens can drop it and still centre the range.
+  const setStripState = (kind: 'boot' | 'piece', left: string, rangeMinMs?: number, rangeMaxMs?: number): void => {
+    // Keep the TRIPFIELD // prefix separate so narrow screens can drop it and keep the range on
+    // the right without the view label colliding with it.
     let prefix = '';
     let view = left;
     if (kind === 'piece') {
@@ -173,8 +130,6 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
     if (stripPrefix.textContent !== prefix) stripPrefix.textContent = prefix;
     if (stripView.textContent !== view) stripView.textContent = view;
     if (kind === 'piece') {
-      dateStarted = true;
-      setDate(utcDate(dateMs));
       let range = '';
       if (typeof rangeMinMs === 'number' && typeof rangeMaxMs === 'number'
         && Number.isFinite(rangeMinMs) && Number.isFinite(rangeMaxMs) && rangeMaxMs >= rangeMinMs) {
@@ -183,8 +138,6 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
       }
       if (stripRange.textContent !== range) stripRange.textContent = range;
     } else {
-      dateStarted = false;
-      setDate('');
       if (stripRange.textContent !== COPY.boot.waiting) stripRange.textContent = COPY.boot.waiting;
     }
     if (strip.dataset.state !== kind) strip.dataset.state = kind;
@@ -264,10 +217,10 @@ export function createBoot(app: HTMLElement, h: BootHandlers): BootView {
   });
   howto.addEventListener('click', () => h.onHowto?.());
 
-  setStripState('boot', COPY.boot.stripLeft, 0);
+  setStripState('boot', COPY.boot.stripLeft);
 
   return {
-    root, input, strip, stripLeft, date: dateEl, stripRight,
+    root, input, strip, stripLeft,
     setError(kind) {
       if (kind) {
         errorEl.hidden = false;
