@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { randomTrips } from '../src/data/randomTrips';
 import { availability } from '../src/data/summary';
+import { selectTimeframe } from '../src/data/timeframe';
 import { buildProgramme } from '../src/render/programme';
 
 describe('randomly generated sample trips', () => {
@@ -48,6 +49,25 @@ describe('randomly generated sample trips', () => {
       expect(prog.chapters.roads.works).toHaveLength(9);
       expect(prog.chapters.receipt.works).toHaveLength(3);
       expect(prog.profile.signatureStyle).toBeTruthy();
+    }
+  });
+
+  it('always spans more than a year and six months, with every timeframe range populated', () => {
+    const DAY = 86400000;
+    for (let i = 0; i < 64; i++) {
+      const seed = (i * 2654435761 + 7) >>> 0;
+      const trips = randomTrips(seed);
+      const spanDays = (trips[trips.length - 1].t0 - trips[0].t0) / DAY;
+      // 18 calendar months can be at most 550 days; 560 leaves a clear margin.
+      expect(spanDays).toBeGreaterThan(560);
+      const year = selectTimeframe(trips, '1y');
+      const sixMonths = selectTimeframe(trips, '6m');
+      expect(sixMonths.length).toBeGreaterThan(0);
+      expect(year.length).toBeGreaterThan(sixMonths.length);
+      expect(trips.length).toBeGreaterThan(year.length);
+      // Newest rides stay in both shorter ranges; older anchored rides create the difference.
+      expect(sixMonths.some((t) => t.t0 === trips[trips.length - 1].t0)).toBe(true);
+      expect(year.some((t) => t.t0 === trips[trips.length - 1].t0)).toBe(true);
     }
   });
 

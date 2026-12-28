@@ -2,6 +2,10 @@
 
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
+## v2.46.2 (28 December 2026)
+
+- The randomly generated sample now spans at least 19 months (570–969 days), with rides anchored at the oldest and newest ends and at the 12-month and 6-month points. All time, Last 12 months and Last 6 months are therefore always populated and visibly different. Unit and e2e coverage added.
+
 ## v2.46.1 (28 December 2026)
 
 - Simplified the top status strip: removed the live cutoff date, moved the trip date range to the right, and kept the view label on the left. The waiting state shows WAITING FOR FILE on the right. Reveal timing and data are unchanged; e2e checks now observe the rendered frame instead of the removed date.
