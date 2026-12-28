@@ -87,10 +87,11 @@ describe('UI audit regressions', () => {
     expect(loader).toContain('Math.floor(pct / 25) * 25');
   });
 
-  it('boot batches odometer writes and exposes a main landmark', () => {
+  it('boot strip keeps the view left and the date range right, with no live date, and exposes a main landmark', () => {
     const boot = read('src/ui/boot.ts');
-    expect(boot).not.toContain('void sp.offsetWidth');
-    expect(boot).toContain('void dateEl.offsetWidth');
+    expect(boot).toContain('id="stripRange" class="strip-slot strip-right"');
+    expect(boot).not.toContain('id="stripDate"');
+    expect(boot).not.toContain('dateEl');
     expect(boot).toContain("createElement('main')");
     expect(boot).toContain('<a href="/privacy">Privacy and legal</a>');
     expect(read('src/main.ts')).toContain("setAttribute('role', 'main')");
