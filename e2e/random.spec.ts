@@ -25,6 +25,18 @@ test('randomly generated sample data opens a complete local piece with a sample 
     await expect(page.locator('#legend')).not.toBeEmpty();
     await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);
   }
+  await page.click('#more');
+  await expect(page.locator('#sheet')).toBeVisible();
+  const allSummary = (await page.locator('#timeframe-summary').textContent()) ?? '';
+  const range = allSummary.match(/(\d{4})\.(\d{2}) – (\d{4})\.(\d{2})/);
+  expect(range, `expected a month range in "${allSummary}"`).not.toBeNull();
+  const months = (Number(range![3]) - Number(range![1])) * 12 + (Number(range![4]) - Number(range![2]));
+  expect(months).toBeGreaterThanOrEqual(18);
+  await page.click('#timeframe-6m');
+  await expect(page.locator('#timeframe-6m')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#timeframe-summary')).toContainText(' of ');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).not.toBeVisible();
   expect(errors).toEqual([]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
 });

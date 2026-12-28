@@ -152,7 +152,9 @@ export function randomTrips(seed?: number): Trip[] {
 
   const today = new Date();
   const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - DAY;
-  const spanDays = 280 + Math.floor(rng() * 120);
+  // At least 19 months: the oldest and newest rides are anchored to the ends of the span so
+  // All time, Last 12 months and Last 6 months are always three distinct, populated ranges.
+  const spanDays = 570 + Math.floor(rng() * 400);
   const start = end - spanDays * DAY;
   const rides: TripBase[] = [];
 
@@ -164,11 +166,17 @@ export function randomTrips(seed?: number): Trip[] {
 
     const wantWeekend = rng() < shape.weekendBias;
     let offset = Math.floor(rng() * spanDays);
-    for (let tries = 0; tries < 8; tries++) {
-      const dow = new Date(start + offset * DAY).getUTCDay();
-      const isWeekend = dow === 0 || dow === 6;
-      if (isWeekend === wantWeekend) break;
-      offset = (offset + 1) % spanDays;
+    if (i === 0) offset = 0;
+    else if (i === 1) offset = spanDays - 301;
+    else if (i === 2) offset = spanDays - 61;
+    else if (i === shape.count - 1) offset = spanDays - 1;
+    else {
+      for (let tries = 0; tries < 8; tries++) {
+        const dow = new Date(start + offset * DAY).getUTCDay();
+        const isWeekend = dow === 0 || dow === 6;
+        if (isWeekend === wantWeekend) break;
+        offset = (offset + 1) % spanDays;
+      }
     }
     const hour = hourFor(rng, archetype);
     const minute = Math.floor(rng() * 60);
