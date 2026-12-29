@@ -9,11 +9,9 @@ const INTRO_GALLERY = [
   'TRIPFIELD',
   'Generative artwork, real time, dimensions variable.',
   '',
-  'A floral sci-fi field grown from your rides. Six views, roots, canopy, heliotrope, bloomclock, rings and field log. Distance, time, fare and direction become part of the form, not a chart.',
+  'A city is a habitat built from movement. TRIPFIELD begins with the record of that movement, the rides that carry us between home, work, night and elsewhere, and returns them to the living world. Every trip is a line drawn through geography and time. An origin, a destination, a distance, a direction, a fare. Here those lines put down roots. Places flower into canopy. Bearings lean with the sun. Repeated journeys accumulate like growth rings.',
   '',
-  'Every export draws three forms from each view. The same rides become root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs, etc. A ride already has a start, a direction and a length, and growing it lets you read every number at once.',
-  '',
-  'In More, Timeframe can grow All time, Last 12 months or Last 6 months of the export, counted back from your latest ride. The artwork, views, insight and exports all follow the chosen range.',
+  'This is a work about the entanglement of nature, travel and technology. Mapping apps and fare systems turn the world into routes, zones and prices; botany and ecology describe it as canopy, habitat, season and succession. TRIPFIELD holds these vocabularies together and asks what each reveals about the other. The result is less a picture of data than a new geography, one in which the ordinary act of getting from one place to another becomes migration, metabolism and territorial imprint. Its interest lies in that double vision. The journey is never only a journey. It is also a way of belonging to the land, and of remaking it.',
 ].join('\n');
 const INTRO_FLOWER = String.raw`                    + +
                  .+*# #*+.
@@ -258,8 +256,8 @@ export const COPY = {
     title: 'About',
     paragraphs: [
       'Generative artwork, real time, dimensions variable.',
-      'A floral sci-fi field grown from your rides. Six views, roots, canopy, heliotrope, bloomclock, rings and field log. Distance, time, fare and direction become part of the form, not a chart.',
-      'Every export draws three forms from each view. The same rides become root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs, etc. A ride already has a start, a direction and a length, and growing it lets you read every number at once.\n\nIn More, Timeframe can grow All time, Last 12 months or Last 6 months of the export, counted back from your latest ride. The artwork, views, insight and exports all follow the chosen range.',
+      'A city is a habitat built from movement. TRIPFIELD begins with the record of that movement, the rides that carry us between home, work, night and elsewhere, and returns them to the living world. Every trip is a line drawn through geography and time. An origin, a destination, a distance, a direction, a fare. Here those lines put down roots. Places flower into canopy. Bearings lean with the sun. Repeated journeys accumulate like growth rings.',
+      'This is a work about the entanglement of nature, travel and technology. Mapping apps and fare systems turn the world into routes, zones and prices; botany and ecology describe it as canopy, habitat, season and succession. TRIPFIELD holds these vocabularies together and asks what each reveals about the other. The result is less a picture of data than a new geography, one in which the ordinary act of getting from one place to another becomes migration, metabolism and territorial imprint. Its interest lies in that double vision. The journey is never only a journey. It is also a way of belonging to the land, and of remaking it.',
       'TRIPFIELD is an independent personal artwork. Not affiliated with, endorsed by or sponsored by Uber Technologies, Inc. or Bolt. Uber and Bolt are trademarks of their respective owners.',
     ],
   },
