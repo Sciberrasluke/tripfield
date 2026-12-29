@@ -2,6 +2,10 @@
 
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
+## v2.46.3 (29 December 2026)
+
+- Rewrote the exhibition-style intro note (and matching About text) around nature, travel, geography and technology. Removed the timeframe paragraph and the "three forms from each view" copy. Text contains no colons. Intro tests updated to lock the new wording.
+
 ## v2.46.2 (28 December 2026)
 
 - The randomly generated sample now spans at least 19 months (570–969 days), with rides anchored at the oldest and newest ends and at the 12-month and 6-month points. All time, Last 12 months and Last 6 months are therefore always populated and visibly different. Unit and e2e coverage added.

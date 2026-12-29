@@ -11,10 +11,13 @@ describe('boot intro project notes', () => {
     expect(parts[0]).toBe(COPY.boot.legal[0]);
     expect(parts[1]).toContain('TRIPFIELD');
     expect(parts[1]).toContain('Generative artwork, real time, dimensions variable.');
-    expect(parts[1]).toContain('A floral sci-fi field grown from your rides.');
-    expect(parts[1]).toContain('Every export draws three forms from each view.');
-    expect(parts[1]).toContain('The same rides become root systems, hanging vines, glasshouses, lotus, dandelion clocks, spiral stairs, etc.');
-    expect(parts[1]).toContain('A ride already has a start, a direction and a length, and growing it lets you read every number at once.');
+    expect(parts[1]).toContain('A city is a habitat built from movement.');
+    expect(parts[1]).toContain('Every trip is a line drawn through geography and time.');
+    expect(parts[1]).toContain('This is a work about the entanglement of nature, travel and technology.');
+    expect(parts[1]).toContain('The result is less a picture of data than a new geography, one in which the ordinary act of getting from one place to another becomes migration, metabolism and territorial imprint.');
+    expect(parts[1]).not.toContain(':');
+    expect(parts[1]).not.toContain('Every export draws');
+    expect(parts[1]).not.toContain('Timeframe');
     expect(parts[1]).not.toContain('one plant per ride in ROOTS');
     expect(parts[1]).not.toContain('except FIELD LOG');
     expect(parts[1]).not.toContain('Every ride is in there, however far back.');
