@@ -1,4 +1,5 @@
 import { mulberry32 } from '../util/seeded';
+import type { PresetId } from './types';
 
 /**
  * Endless procedural sequence. Each act = (art type, style) pair; every art type cycles through
@@ -77,6 +78,7 @@ const easeOutCubic = (t: number): number => 1 - Math.pow(1 - Math.max(0, Math.mi
 
 export interface ActRef {
   act: number;
+  presetId?: PresetId;
   artTypeIndex: number;
   /** Palette cue (0..ART_STYLES.length-1) used by audio colour and cinematics. */
   styleIndex: number;
@@ -87,6 +89,7 @@ export interface ActRef {
 export interface AssignedWork {
   artIndex: number;
   style: ArtStyle;
+  presetId?: PresetId;
 }
 
 export function styleIndexOf(style: ArtStyle): number {
@@ -134,7 +137,7 @@ export function actRef(act: number, artTypeCount: number, seed = 0, works?: read
   const a = Math.max(0, Math.trunc(Number.isFinite(act) ? act : 0));
   if (works && works.length > 0) {
     const w = works[a % works.length];
-    return { act: a, artTypeIndex: w.artIndex, styleIndex: styleIndexOf(w.style), style: { ...w.style } };
+    return { act: a, presetId: w.presetId, artTypeIndex: w.artIndex, styleIndex: styleIndexOf(w.style), style: { ...w.style } };
   }
   const artTypeIndex = artTypeForAct(a, artTypeCount, seed);
   const style = styleForAct(a, seed);

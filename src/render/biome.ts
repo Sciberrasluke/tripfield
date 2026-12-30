@@ -213,6 +213,18 @@ export const rootVine: BiomeBuilder = (trips, cutoff, seed) => {
     pb.add(x, baseline, z, 0.55 + 0.2 * rank, topHit ? 1 : 0, t.t0);
     hits.push({ key: i, t: t.t0, a: [x, baseline, z], b: tip, tripIndex: i });
   });
+  // Phase 1K: scattered groundcover sprigs fill the trellis gaps at the back and edges.
+  const spRng = mulberry32((seed ^ 0x51b1) >>> 0);
+  for (let k = 0; k < 22; k++) {
+    const x = (spRng() * 2 - 1) * 0.9;
+    const z = (spRng() - 0.5) * 0.48;
+    const h = 0.14 + 0.24 * spRng();
+    const tip: Vec3 = [x + (spRng() - 0.5) * 0.12, baseline + h, z + (spRng() - 0.5) * 0.1];
+    const st = stemPoints([x, baseline, z], tip, h * 0.12, 0.05, k + seed, 5);
+    polyline(lb, st, 0.19 + 0.1 * spRng(), 0.14, 0.05, DATUM);
+    leavesAlong(lb, st, 2, 0.036 + 0.02 * spRng(), 0.20, 0.06, DATUM, k + seed, 0.22, 0.78);
+    bellFlower(lb, pb, tip, vNorm([0.12 * Math.cos(k), 1, 0.12 * Math.sin(k)]), 0.036 + 0.02 * spRng(), 0.022 + 0.014 * spRng(), 0.24 + 0.12 * spRng(), 0.06, DATUM, k);
+  }
   return {
     points: pb.build(), lines: lb.build(),
     bounds: { min: [-1.02, -0.44, -0.46], max: [1.02, 0.62, 0.46] },
@@ -237,11 +249,11 @@ export const rootMycelium: BiomeBuilder = (trips, cutoff, seed) => {
     pb.add(a[0], 0.03, a[1], 0.92 + 0.08 * rank, rank > 0.84 ? 1 : 0, t.t0);
     hits.push({ key: i, t: t.t0, a: [a[0], 0.03, a[1]], b: [b[0], 0.03, b[1]], tripIndex: i });
   }
-  sporeCloud(pb, 0, 0.14, 0, 1.04, 0.26, 1.04, 150, 0.48, 0.3, DATUM, mulberry32((seed ^ 0x22) >>> 0));
+  sporeCloud(pb, 0, 0.14, 0, 1.06, 0.26, 1.06, 190, 0.48, 0.3, DATUM, mulberry32((seed ^ 0x22) >>> 0));
   // A few loose root runners curl outward from each panel edge to widen the colony.
   const rr = mulberry32((seed ^ 0x2f) >>> 0);
   regions.panels.forEach((p) => {
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 9; k++) {
       const a = rr() * TAU;
       const x0 = p.cx + Math.cos(a) * p.hw * 0.92;
       const z0 = p.cz + Math.sin(a) * p.hh * 0.92;
@@ -299,11 +311,29 @@ export const rootFern: BiomeBuilder = (trips, cutoff, seed) => {
     const dir = vNorm([Math.cos(a), 0.72, Math.sin(a)]);
     frond(lb, pb, base, dir, [0, 1, 0], 0.24 + 0.1 * rng(), 0.28, 4, 0.34 + 0.12 * rng(), 0.25, DATUM, k * 1.3, 0.32);
   }
-  // Spores lifting off the crown.
-  sporeCloud(pb, 0, 0.42, 0, 0.86, 0.44, 0.86, 54, 0.3, 0.2, DATUM, mulberry32((seed ^ 0xfe4c) >>> 0));
+  // Phase 1K: satellite fern crowns around the hero plant so zoomed-out and background views
+  // read as a fern grove rather than a single plant floating in empty space.
+  const satRng = mulberry32((seed ^ 0xfe4d) >>> 0);
+  for (let k = 0; k < 12; k++) {
+    const ang = k * 2.399963229728653 + seed * 0.31;
+    const rad = k === 0 ? 0.40 : 0.40 + 0.26 * satRng();
+    const sx = Math.cos(ang) * rad, sz = Math.sin(ang) * rad;
+    const sScale = 0.40 + 0.30 * satRng();
+    growthRing(lb, sx, 0.012, sz, 0.16 * sScale, 0.055 * sScale, satRng, 0.16, 0.05, DATUM, 20);
+    const fronds = 5 + Math.round(2 * satRng());
+    for (let f = 0; f < fronds; f++) {
+      const fa = (f / fronds) * TAU + satRng() * 0.6;
+      const base: Vec3 = [sx + Math.cos(fa) * 0.07 * sScale, 0.02, sz + Math.sin(fa) * 0.07 * sScale];
+      const dir = vNorm([Math.cos(fa), 0.36 + 0.30 * satRng(), Math.sin(fa)]);
+      frond(lb, pb, base, dir, [0, 1, 0], 0.22 + 0.18 * sScale + 0.08 * satRng(), 0.44 + 0.2 * satRng(), 4 + Math.round(satRng() * 2), 0.13 + 0.10 * satRng(), 0.06, DATUM, k * 3.1 + f, 0.18);
+    }
+    if (k < 6) pb.add(sx, 0.13 * sScale, sz, 0.30, 0.12, DATUM);
+  }
+  // Spores lifting off the crowns.
+  sporeCloud(pb, 0, 0.42, 0, 0.96, 0.44, 0.96, 78, 0.3, 0.2, DATUM, mulberry32((seed ^ 0xfe4c) >>> 0));
   return {
     points: pb.build(), lines: lb.build(),
-    bounds: { min: [-1.05, -0.04, -1.05], max: [1.05, 1.05, 1.05] },
+    bounds: { min: [-1.12, -0.04, -1.12], max: [1.12, 1.05, 1.12] },
     camera: { azimuthDeg: 24, polarDeg: 48, distanceMul: 1.62 }, aggregate: false, hits,
   };
 };
@@ -337,8 +367,24 @@ export const rootSeedfall: BiomeBuilder = (trips, cutoff, seed) => {
     pb.add(x, y, z, 0.78 + 0.2 * rank, 0.3, t.t0);
     hits.push({ key: i, t: t.t0, a: [a[0], 0.03, a[1]], b: [x, y, z], tripIndex: i });
   });
+  // Phase 1K: background dandelion clocks across the whole field so the air is full even when
+  // zoomed out; smaller and dimmer than data clocks, with their own stems and leaves.
+  const satRng = mulberry32((seed ^ 0x5eedfa12) >>> 0);
+  for (let k = 0; k < 14; k++) {
+    const ang = k * 2.399963229728653 + satRng() * 0.4;
+    const rad = 0.22 + 0.68 * Math.sqrt(satRng());
+    const bx = Math.cos(ang) * rad, bz = Math.sin(ang) * rad * 0.92;
+    const hx = bx + (satRng() - 0.5) * 0.16, hz = bz + (satRng() - 0.5) * 0.16;
+    const y = 0.16 + 0.62 * satRng();
+    const head = 0.038 + 0.05 * satRng();
+    const st = stemPoints([bx, 0.015, bz], [hx, y, hz], 0.08 + 0.10 * satRng(), 0.06, k * 1.7 + seed, 6);
+    polyline(lb, st, 0.20 + 0.10 * satRng(), 0.14, 0.06, DATUM);
+    leavesAlong(lb, st, 2, 0.04 + 0.02 * satRng(), 0.20, 0.08, DATUM, k + seed, 0.24, 0.7);
+    seedHead(lb, pb, hx, y, hz, head, 10 + Math.round(5 * satRng()), 0.30 + 0.18 * satRng(), 0.16, DATUM, satRng, false);
+    pb.add(bx, 0.03, bz, 0.42, 0.10, DATUM);
+  }
   // Detached seeds drifting free in the upper air: each is a tiny pappus star.
-  const free = 46;
+  const free = 78;
   for (let k = 0; k < free; k++) {
     const x = (rng() * 2 - 1) * 0.94;
     const z = (rng() * 2 - 1) * 0.9;
@@ -417,7 +463,19 @@ export const rootLily: BiomeBuilder = (trips, cutoff, seed) => {
     lb.add(cx, y - 0.01, cz, cx + 0.01, 0.006, cz + 0.01, 0.18, 0, t.t0);
     hits.push({ key: i, t: t.t0, a: [p0[0], 0.02, p0[1]], b: [cx, y, cz], tripIndex: i });
   });
-  sporeCloud(pb, 0, 0.2, 0, 1.0, 0.2, 0.92, 55, 0.28, 0.2, DATUM, mulberry32((seed ^ 0x33) >>> 0));
+  // Phase 1K: satellite pads and lotus buds around the pond so the outer rings stay full.
+  const satRng = mulberry32((seed ^ 0x1175) >>> 0);
+  for (let k = 0; k < 12; k++) {
+    const a = k * 2.399963229728653 + seed * 0.17;
+    const rad = 0.46 + 0.46 * Math.sqrt(satRng());
+    const cx = Math.cos(a) * rad, cz = Math.sin(a) * rad * 0.9;
+    const R = 0.045 + 0.055 * satRng();
+    const y = 0.03 + 0.05 * satRng();
+    lilyPad(lb, cx, y, cz, R * 1.45, 0.16 + 0.12 * satRng(), 0.1, DATUM, mulberry32((k + 7) * 2269 + seed));
+    growthRing(lb, cx, y - 0.01, cz, R * 2.0, 0.03, satRng, 0.10, 0, DATUM, 20);
+    bloom(lb, pb, cx, y + 0.02, cz, [0.08 * Math.cos(a), 1, 0.08 * Math.sin(a)], R * 0.95, 6, 1, 0.30 + 0.14 * satRng(), 0.12, DATUM, k * 0.8 + seed, 0.34, true);
+  }
+  sporeCloud(pb, 0, 0.2, 0, 1.0, 0.2, 0.92, 80, 0.28, 0.2, DATUM, mulberry32((seed ^ 0x33) >>> 0));
   return {
     points: pb.build(), lines: lb.build(),
     bounds: { min: [-1.06, -0.04, -1.04], max: [1.06, 0.8, 1.04] },

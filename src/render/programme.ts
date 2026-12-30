@@ -35,8 +35,9 @@ export interface Programme {
   chapters: Record<PresetId, ChapterPlan>;
 }
 
-const FORMS: Record<string, FormMeta> = {
+export const FORMS: Record<string, FormMeta> = {
   /* ROOTS */
+  bloomChandelier: { role: 'visual', tags: { hub: 0.5, splurge: 0.4, evening: 0.4, commuter: 0.5, longhaul: 0.7, marathon: 0.45 } },
   rootwork: { role: 'visual', tags: { corridor: 1, hub: 0.8, shorthop: 0.4, commuter: 0.6 } },
   vine: { role: 'visual', tags: { corridor: 0.8, hub: 0.5, longhaul: 0.3 } },
   mycelium: { role: 'visual', tags: { scatter: 0.8, nocturnal: 0.6, hub: 0.25, shorthop: 0.4 } },
@@ -49,6 +50,7 @@ const FORMS: Record<string, FormMeta> = {
   specimen: { role: 'typographic', tags: { splurge: 0.7, shorthop: 0.3, frugal: 0.2, fleet: 0.3 } },
 
   /* CANOPY */
+  glasshouseDome: { role: 'visual', needs: ['coords'], tags: { hub: 0.7, multicity: 0.6, commuter: 0.4 } },
   canopy: { role: 'visual', tags: { hub: 0.8, multicity: 0.4, corridor: 0.3 } },
   greenhouse: { role: 'visual', tags: { hub: 0.9, commuter: 0.4 } },
   meadow: { role: 'visual', tags: { scatter: 0.9, multicity: 0.6, shorthop: 0.4 } },
@@ -58,8 +60,10 @@ const FORMS: Record<string, FormMeta> = {
   cityinbloom: { role: 'visual', needs: ['coords'], tags: { multicity: 0.8, hub: 0.7, weekend: 0.3 } },
   pollen: { role: 'typographic', tags: { hub: 0.5, fleet: 0.4 } },
   bloomdates: { role: 'typographic', tags: { weekend: 0.6, evening: 0.4, seasonal: 0.3 } },
+  // Phase 1 PLACE register (city/CANOPY): the real ground + a brutalist horizon.
 
   /* HELIOTROPE */
+  signalGarden: { role: 'visual', tags: { directional: 0.8, commuter: 0.5, fleet: 0.4, nocturnal: 0.3 } },
   heliotrope: { role: 'visual', tags: { directional: 1, longhaul: 0.4 } },
   dandelion: { role: 'visual', tags: { longhaul: 0.7, directional: 0.8, scatter: 0.3 } },
   tendril: { role: 'visual', tags: { directional: 0.8, corridor: 0.4 } },
@@ -78,8 +82,11 @@ const FORMS: Record<string, FormMeta> = {
   clockvine: { role: 'visual', tags: { seasonal: 0.5, marathon: 0.4 } },
   phenology: { role: 'typographic', tags: { seasonal: 0.7, commuter: 0.4 } },
   chronobloom: { role: 'typographic', tags: { nocturnal: 0.5, weekend: 0.4 } },
+  // Phase 1 SIGNAL register (clock/BLOOMCLOCK): the weekday x hour heat field + data-rain columns.
+  luminousField: { role: 'visual', tags: { commuter: 0.9, weekend: 0.5, fleet: 0.4, evening: 0.3, longhaul: 0.55, marathon: 0.4 } },
 
   /* RINGS */
+  seedOrbit: { role: 'visual', tags: { marathon: 0.7, longhaul: 0.5, seasonal: 0.4 } },
   rings: { role: 'visual', tags: { marathon: 0.8, longhaul: 0.6, splurge: 0.2 } },
   vinegrowth: { role: 'visual', tags: { marathon: 1, longhaul: 0.5 } },
   fiddlehead: { role: 'visual', tags: { longhaul: 0.7, marathon: 0.5 } },
@@ -88,6 +95,8 @@ const FORMS: Record<string, FormMeta> = {
   rootspiral: { role: 'visual', tags: { hub: 0.4, marathon: 0.8 } },
   ringcount: { role: 'typographic', tags: { marathon: 0.8, fleet: 0.3 } },
   herbarium: { role: 'typographic', tags: { splurge: 0.4, fleet: 0.5, seasonal: 0.4 } },
+  // Phase 1 GROWTH register (odo/RINGS): river delta + weather front.
+  weatherDelta: { role: 'visual', tags: { longhaul: 0.5, scatter: 0.5, seasonal: 0.4 } },
 
   /* FIELD LOG */
   fieldlog: { role: 'typographic', tags: { fleet: 0.5, splurge: 0.4, frugal: 0.3 } },
@@ -284,4 +293,28 @@ export function buildProgramme(trips: readonly Trip[]): Programme {
     chapters[preset] = { forms, works };
   }
   return { profile, chapters };
+}
+
+const ART_CHAPTERS: PresetId[] = ['roads', 'city', 'compass', 'clock', 'odo'];
+
+/**
+ * Phase 1M unified "Art" programme: every assigned work from the five art chapters (3 forms x 3
+ * styles per chapter = 15 art types / 45 works) merged and shuffled into one random-order reel.
+ * FIELD LOG stays its own chapter. Backend chapters and assignment are unchanged.
+ */
+export function unifiedWorks(programme: Programme, seed: number, available: Partial<Record<PresetId, boolean>>): AssignedWork[] {
+  const all: AssignedWork[] = [];
+  for (const preset of ART_CHAPTERS) {
+    if (available[preset] === false) continue;
+    const ch = programme.chapters[preset];
+    if (!ch) continue;
+    for (const w of ch.works) all.push({ artIndex: w.artIndex, style: w.style, presetId: preset });
+  }
+  let h = (Math.imul((seed | 0) + 17, 0x9e3779b1) ^ 0x5bd1e995) >>> 0;
+  for (let i = all.length - 1; i > 0; i--) {
+    h = (Math.imul(h ^ (h >>> 15), 0x85ebca6b) + 0x7f4a7c15) >>> 0;
+    const j = h % (i + 1);
+    const t = all[i]; all[i] = all[j]; all[j] = t;
+  }
+  return all;
 }

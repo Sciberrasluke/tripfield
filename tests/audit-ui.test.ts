@@ -100,7 +100,8 @@ describe('UI audit regressions', () => {
   it('ui.css keeps microtype floors, touch targets and short-viewport guards', () => {
     const css = read('src/styles/ui.css');
     expect(css).not.toContain('font-size:clamp(8.5px,2.3vw,10px)');
-    expect(css).toMatch(/\.chip\{\s*position:relative;display:flex;align-items:center;justify-content:center;min-width:0;\s*min-height:44px;padding:0 4px;background:transparent;color:var\(--ink-dim\);\s*font-family:var\(--mono\);font-weight:400;font-size:10px;line-height:1;/);
+    expect(css).toMatch(/\.chip\{\s*position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;\s*min-height:46px;padding:0 16px;background:transparent;color:var\(--ink-dim\);\s*font-family:var\(--mono\);font-weight:400;font-size:10px;line-height:1;/);
+    expect(css).toContain('grid-template-columns:repeat(2,minmax(0,1fr))');
     expect(css).not.toContain('.boot-legal p{font-size:8px');
     expect(css).toContain('.boot-legal a{display:inline-flex;align-items:center;min-height:44px;');
     expect(css).toContain('#app:not(.is-clean) #art-nav{display:none');

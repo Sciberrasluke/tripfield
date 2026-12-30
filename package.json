@@ -1,6 +1,6 @@
 {
   "name": "tripfield",
-  "version": "2.46.3",
+  "version": "2.47.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

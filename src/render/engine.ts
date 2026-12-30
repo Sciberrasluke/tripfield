@@ -6,6 +6,9 @@ import { applyCameraAt, cameraFor, centre, clampCam, fitZoom, fitZoomText, proje
 import { drawGlyphAtlas, makeGlyphMaterial, makeLineMaterial, makePointMaterial } from './marks';
 import { drawReceiptCard } from './receiptCard';
 import { HDR_PEAK_NITS, HDR_SDR_WHITE_NITS, type HdrFrame } from './hdrConstants';
+import { PostPipeline } from './post/post';
+import { WorldLayer } from './worlds/worlds';
+import type { Material as PostMaterial, Register as PostRegister } from './post/shaders';
 import type { PresetScene, Vec3 } from './types';
 
 const DRIFT_DEG_PER_S = 2;
@@ -126,6 +129,21 @@ export class FieldRenderer {
   private hdrH = 0;
   private hdrUnavailable = false;
   private textToken = 0;
+  /** Phase-1 cinematic post pipeline (docs/2026-12-29-phase1-registers-design.md §3.2). Null until first used. */
+  private post: PostPipeline | null = null;
+  /** Phase 1B: full-screen procedural world mesh (visible only for world scenes). */
+  private worldLayer: WorldLayer | null = null;
+  private worldFxSeed = 1;
+  private worldFxPalette = 0;
+  private worldFxPair: [number, number] = [1, 2];
+  private eventFxOn = true;
+  private isLogCard = false;
+  private logFinish = 1;
+  private postRegister: PostRegister = 'growth';
+  private postMaterial: PostMaterial = 'default';
+  private postReduced = false;
+  private postQualityLevel = 3;
+  private postAudio: [number, number, number, number] = [0, 0, 0, 0];
 
   private basePr = 1;
   private led = false;
@@ -213,12 +231,13 @@ export class FieldRenderer {
         uBass: { value: 0 },
         uHigh: { value: 0 },
         uBeat: { value: 0 },
+        uNoiseAmt: { value: 1 },
       },
       vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `
         precision highp float;
         uniform float uTime; uniform vec2 uRes;
-        uniform float uAudio; uniform float uBass; uniform float uHigh; uniform float uBeat;
+        uniform float uAudio; uniform float uBass; uniform float uHigh; uniform float uBeat; uniform float uNoiseAmt;
         varying vec2 vUv;
         float hash(vec2 p) {
           vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -246,7 +265,7 @@ export class FieldRenderer {
           col += vec3(0.82, 0.93, 1.0) * fleck * 0.07;
           // audio-reactive intensity: grain lifts with level/bass/high/beat
           float boost = 1.0 + 0.40 * uAudio + 0.55 * uBass + 0.30 * uHigh + 0.85 * uBeat;
-          gl_FragColor = vec4(col * boost, 1.0);
+          gl_FragColor = vec4(col * boost * uNoiseAmt, 1.0);
         }
       `,
     });
@@ -491,6 +510,8 @@ export class FieldRenderer {
       this.applyLayerStyle(layer);
       if (layer.textLines.length > 0) this.redrawText(layer);
     }
+    if (this.post) this.post.setStyleColors('#ECEAE4', this.styleState.accent);
+    this.worldLayer?.setStyle('#ECEAE4', this.styleState.accent);
     this.dirty = true;
   }
 
@@ -505,6 +526,8 @@ export class FieldRenderer {
       if (layer.glyphMat) layer.glyphMat.uniforms.uTime.value = t;
     }
     if (this.noiseMat) this.noiseMat.uniforms.uTime.value = t;
+    if (this.post) this.post.setWorldTime(t);
+    this.updateWorld();
     this.dirty = true;
   }
 
@@ -598,13 +621,142 @@ export class FieldRenderer {
     }
   }
 
+  /** Lazily create and attach the world mesh (rendered first, under the marks and post). */
+  private ensureWorld(): WorldLayer {
+    if (!this.worldLayer) {
+      this.worldLayer = new WorldLayer();
+      this.worldLayer.mesh.visible = false;
+      this.scene.add(this.worldLayer.mesh);
+    }
+    return this.worldLayer;
+  }
+
+  /** Apply a scene's world (or hide the world for legacy mark forms). */
+  private applySceneWorld(scene: PresetScene): void {
+    if (scene.world) {
+      const wl = this.ensureWorld();
+      wl.setWorld(scene.world.id, scene.world.params);
+      wl.setStyle('#ECEAE4', this.styleState.accent);
+      wl.setVisible(true);
+      this.worldFxSeed = scene.world.params.seed;
+      this.worldFxPalette = scene.world.params.palette;
+      if (this.post) this.post.setWorldFx(this.worldFxSeed, this.worldFxPalette, this.worldFxPair[0], this.worldFxPair[1]);
+      this.updateWorld();
+    } else if (this.worldLayer) {
+      this.worldLayer.setVisible(false);
+    }
+  }
+
+  /** Feed time / audio / camera into the world shader (no-op for legacy forms). */
+  private updateWorld(): void {
+    if (!this.worldLayer) return;
+    this.worldLayer.update(this.motionTime, {
+      level: this.audioLevel, bass: this.audioBass, high: this.audioHigh, beat: this.audioBeat,
+    }, { az: this.cam.az, pol: this.cam.pol });
+  }
+
   renderFrame(): void {
     if (this.disposed) return;
     this.dirty = false;
     this.renderer.clear(true, true, true);
-    this.renderer.render(this.scene, this.camera);
+    const post = this.ensurePost();
+    if (post && !post.bypass()) {
+      // Phase-1 cinematic post path: scene -> composer (bloom / signal / grade / output) -> canvas.
+      post.render(this.scene, this.camera);
+    } else if (post) {
+      // Bypassed (default material or reduced motion): plain scene render, bit-identical to v2.46.
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      // No post configured yet: legacy render path.
+      this.renderer.render(this.scene, this.camera);
+    }
     if (this.noiseMat) this.renderer.render(this.noiseScene, this.noiseCamera);
     if (this.overlayMat) this.renderer.render(this.overlayScene, this.noiseCamera);
+  }
+
+  /* ---- Phase 1: post pipeline control (called from actions) ---- */
+
+  /** Configure the active register/material/reduced-motion for the cinematic post pass. */
+  setPostConfig(register: PostRegister, material: PostMaterial, reducedMotion: boolean): void {
+    this.postRegister = register;
+    this.postMaterial = material;
+    this.postReduced = reducedMotion;
+    this.applyPostConfig();
+  }
+
+  /** Toggle the reduced-motion post bypass without changing the active register/material. */
+  setPostReducedMotion(on: boolean): void {
+    this.postReduced = on;
+    this.applyPostConfig();
+  }
+
+  /** Feed the audio groove into the post pass (level/bass/high/beat, each 0..1). */
+  setPostAudio(level: number, bass: number, high: number, beat: number): void {
+    this.postAudio = [level, bass, high, beat];
+    if (this.post) this.post.setAudioReactive(level, bass, high, beat);
+  }
+
+  /** Drive the post-pipeline quality rung (0..3) so the ladder can drop bloom first on weak GPUs. */
+  setPostQuality(level: number): void {
+    const lvl = Math.max(0, Math.min(3, Math.trunc(Number.isFinite(level) ? level : 3)));
+    this.postQualityLevel = lvl;
+    if (this.post) {
+      const cur = this.post.quality.level();
+      for (let i = cur; i > lvl; i--) this.post.quality.stepDown();
+      for (let i = cur; i < lvl; i++) this.post.quality.stepUp();
+    }
+  }
+
+  /** Whether the post pipeline is currently active (for tests/diagnostics). */
+  postActive(): boolean {
+    return !!this.post && !this.post.bypass();
+  }
+
+  private ensurePost(): PostPipeline | null {
+    if (this.disposed) return null;
+    if (!this.post) {
+      try {
+        this.post = new PostPipeline(this.renderer, { width: this.viewW, height: this.viewH });
+        this.post.setSize(this.viewW, this.viewH);
+        this.post.setWorldFx(this.worldFxSeed, this.worldFxPalette, this.worldFxPair[0], this.worldFxPair[1]);
+        this.applyPostConfig();
+      } catch {
+        this.post = null;
+      }
+    }
+    return this.post;
+  }
+
+  private applyPostConfig(): void {
+    if (!this.post) return;
+    this.post.setRegister(this.postRegister);
+    this.post.setMaterial(this.postMaterial);
+    this.post.setStyleColors('#ECEAE4', this.styleState.accent);
+    this.post.setEventFx(this.eventFxOn);
+    this.post.setFinishScale(this.isLogCard ? this.logFinish : 1);
+    this.post.setReducedMotion(this.postReduced);
+    this.post.setAudioReactive(...this.postAudio);
+    const cur = this.post.quality.level();
+    for (let i = cur; i > this.postQualityLevel; i--) this.post.quality.stepDown();
+    for (let i = cur; i < this.postQualityLevel; i++) this.post.quality.stepUp();
+  }
+
+  /** Drive register + material from the active scene (legacy scenes default to growth/default). */
+  private applyScenePost(scene: PresetScene): void {
+    // FIELD LOG is a flat receipt card: no authored event moves over it, show it as-is.
+    const isLogCard = !!(scene.text && scene.text.lines.length > 0);
+    this.isLogCard = isLogCard;
+    this.eventFxOn = !isLogCard;
+    if (this.post) {
+      this.post.setEventFx(this.eventFxOn);
+      if (!isLogCard) this.post.setFinishScale(1);
+    }
+    const reg = scene.register ?? 'growth';
+    this.postRegister = reg === 'signal' ? 'signal' : reg === 'place' ? 'place' : 'growth';
+    this.postMaterial = (scene.material ?? 'classic') as PostMaterial;
+    this.worldFxPair = scene.fx ?? [1, 2];
+    if (this.post) this.post.setWorldFx(this.worldFxSeed, this.worldFxPalette, this.worldFxPair[0], this.worldFxPair[1]);
+    this.applyPostConfig();
   }
 
   /** Create the HDR float targets and PQ grade pass on first use. Returns false when unsupported. */
@@ -742,6 +894,7 @@ export class FieldRenderer {
     this.camera.updateProjectionMatrix();
     this.applyResponseUniforms();
     if (this.noiseMat) this.noiseMat.uniforms.uRes.value.set(Math.max(1, w / 1.35), Math.max(1, h / 1.35));
+    if (this.post) this.post.setSize(w, h);
     this.requestFrame();
   }
 
@@ -773,6 +926,7 @@ export class FieldRenderer {
       if (a.truck || a.pedestal || a.dolly || a.roll) this.camera.updateMatrixWorld();
     }
     this.applyFitZoom();
+    this.updateWorld();
     if (this.viewW > 0 && this.viewH > 0) {
       // setViewOffset/clearViewOffset already recompute the projection matrix with the new zoom.
       this.applyViewOffset();
@@ -789,6 +943,21 @@ export class FieldRenderer {
       this.camera.position.z - fz,
     );
     const sceneRange = radius(this.bounds);
+    // Phase 1H: FIELD LOG readability is adaptive to camera distance. Compute the card's
+    // on-screen height fraction; close = full filmic finish + grain, zoomed out/small = crisp
+    // (finish + noise fade to zero so the small text stays legible).
+    if (this.isLogCard) {
+      const sceneH = Math.max(0.001, this.bounds.max[1] - this.bounds.min[1]);
+      const visH = Math.max(0.001, 2 * camDist * Math.tan(21 * Math.PI / 180) / Math.max(0.2, this.camera.zoom));
+      const cardFrac = sceneH / visH;
+      const t = Math.max(0, Math.min(1, (cardFrac - 0.40) / 0.30));
+      const adapt = t * t * (3 - 2 * t);
+      if (this.noiseMat) this.noiseMat.uniforms.uNoiseAmt.value = adapt;
+      this.logFinish = adapt;
+      if (this.post) this.post.setFinishScale(adapt);
+    } else {
+      if (this.noiseMat && this.noiseMat.uniforms.uNoiseAmt.value !== 1) this.noiseMat.uniforms.uNoiseAmt.value = 1;
+    }
     for (const layer of this.layers) {
       if (layer.textMesh) layer.textMesh.quaternion.copy(this.camera.quaternion);
       if (layer.pointMat) { layer.pointMat.uniforms.uCamDist.value = camDist; layer.pointMat.uniforms.uRange.value = sceneRange; }
@@ -856,6 +1025,13 @@ export class FieldRenderer {
       textMesh: null, textMat: null, textTexture: null, textLines: scene.text?.lines ?? [],
       fade, fadeOn, style, aggregate: scene.aggregate,
     };
+    const mo = scene.motion ?? { spin: 0, grow: 0, drift: 0, bob: 0 };
+    const applyMotion = (mat: ShaderMaterial): void => {
+      if (mat.uniforms.uSpin) mat.uniforms.uSpin.value = mo.spin;
+      if (mat.uniforms.uGrow) mat.uniforms.uGrow.value = mo.grow;
+      if (mat.uniforms.uDrift) mat.uniforms.uDrift.value = mo.drift;
+      if (mat.uniforms.uBob) mat.uniforms.uBob.value = mo.bob;
+    };
     if (scene.points && scene.points.bright.length > 0) {
       const p = scene.points;
       const geo = new BufferGeometry();
@@ -867,7 +1043,9 @@ export class FieldRenderer {
       const pOrder = new Float32Array(pn);
       for (let i = 0; i < pn; i++) pOrder[i] = pn > 1 ? i / (pn - 1) : 0;
       geo.setAttribute('aOrder', new BufferAttribute(pOrder, 1));
+      geo.setAttribute('aPivot', new BufferAttribute(pointPivots(p.times, p.positions), 3));
       const mat = makePointMaterial();
+      applyMotion(mat);
       mat.uniforms.uReveal.value = scene.aggregate ? 0 : 1;
       mat.uniforms.uCutoff.value = this.cutoff;
       mat.uniforms.uTime.value = this.motionTime;
@@ -901,7 +1079,9 @@ export class FieldRenderer {
       geo.setAttribute('aOrder', new BufferAttribute(lOrder, 1));
       geo.setAttribute('aU', new BufferAttribute(lU, 1));
       geo.setAttribute('aStart', new BufferAttribute(lStart, 3));
+      geo.setAttribute('aPivot', new BufferAttribute(linePivots(l.times, l.ends), 3));
       const mat = makeLineMaterial();
+      applyMotion(mat);
       mat.uniforms.uReveal.value = scene.aggregate ? 0 : 1;
       mat.uniforms.uCutoff.value = this.cutoff;
       mat.uniforms.uTime.value = this.motionTime;
@@ -929,7 +1109,9 @@ export class FieldRenderer {
         for (let k = 0; k < 6; k++) gOrder[i * 6 + k] = o;
       }
       geo.setAttribute('aOrder', new BufferAttribute(gOrder, 1));
+      geo.setAttribute('aPivot', new BufferAttribute(glyphPivots(g.times, g.centers), 3));
       const mat = makeGlyphMaterial(this.ensureGlyphAtlas());
+      applyMotion(mat);
       mat.uniforms.uReveal.value = scene.aggregate ? 0 : 1;
       mat.uniforms.uCutoff.value = this.cutoff;
       mat.uniforms.uTime.value = this.motionTime;
@@ -988,6 +1170,8 @@ export class FieldRenderer {
     this.baseZoom = null;
     this.bounds = scene.bounds;
     this.fitMode = scene.text && scene.text.lines.length > 0 ? 'text' : 'geo';
+    this.applyScenePost(scene);
+    this.applySceneWorld(scene);
     const layer = this.makeLayer(scene, this.styleState, 1, false);
     this.layers = [layer];
     this.applyCurrentCamera();
@@ -1015,6 +1199,8 @@ export class FieldRenderer {
     this.layers = [outgoing];
     this.styleState = normalizeStyle(style);
     this.fitMode = scene.text && scene.text.lines.length > 0 ? 'text' : 'geo';
+    this.applyScenePost(scene);
+    this.applySceneWorld(scene);
     outgoing.fade = 1;
     outgoing.fadeOn = true;
     this.applyLayerFade(outgoing);
@@ -1106,6 +1292,8 @@ export class FieldRenderer {
     this.audioHigh = h;
     this.audioBeat = bt;
     this.applyAudioUniforms();
+    if (this.post) this.post.setAudioReactive(l, b, h, bt);
+    this.updateWorld();
     this.requestFrame();
   }
 
@@ -1164,8 +1352,75 @@ export class FieldRenderer {
     this.overlayGeo?.dispose();
     this.overlayTex?.dispose();
     this.disposeHdr();
+    if (this.post) this.post.dispose();
+    this.post = null;
+    this.worldLayer?.dispose();
+    this.worldLayer = null;
     this.overlayMat = null; this.overlayGeo = null; this.overlayTex = null;
     this.renderer.dispose();
     if (loseContext) this.renderer.forceContextLoss();
   }
+}
+
+/** Per-object pivots grouped by ride/object time (aTime): all geometry with the same time
+ *  belongs to one object, so spin/grow transforms pivot on its own centre and never tear it. */
+function pointPivots(times: Float32Array, pos: Float32Array): Float32Array {
+  const n = times.length;
+  const map = new Map<number, [number, number, number, number]>();
+  for (let i = 0; i < n; i++) {
+    const t = times[i];
+    let s = map.get(t);
+    if (!s) { s = [0, 0, 0, 0]; map.set(t, s); }
+    s[0] += pos[i * 3]; s[1] += pos[i * 3 + 1]; s[2] += pos[i * 3 + 2]; s[3]++;
+  }
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const s = map.get(times[i])!;
+    out[i * 3] = s[0] / s[3]; out[i * 3 + 1] = s[1] / s[3]; out[i * 3 + 2] = s[2] / s[3];
+  }
+  return out;
+}
+
+function linePivots(times: Float32Array, ends: Float32Array): Float32Array {
+  const m = times.length;
+  const map = new Map<number, [number, number, number, number]>();
+  for (let i = 0; i < m; i++) {
+    const t = times[i];
+    let s = map.get(t);
+    if (!s) { s = [0, 0, 0, 0]; map.set(t, s); }
+    s[0] += ends[i * 6] + ends[i * 6 + 3];
+    s[1] += ends[i * 6 + 1] + ends[i * 6 + 4];
+    s[2] += ends[i * 6 + 2] + ends[i * 6 + 5];
+    s[3] += 2;
+  }
+  const out = new Float32Array(m * 6);
+  for (let i = 0; i < m; i++) {
+    const s = map.get(times[i])!;
+    const px = s[0] / s[3], py = s[1] / s[3], pz = s[2] / s[3];
+    for (let k = 0; k < 2; k++) {
+      out[i * 6 + k * 3] = px; out[i * 6 + k * 3 + 1] = py; out[i * 6 + k * 3 + 2] = pz;
+    }
+  }
+  return out;
+}
+
+function glyphPivots(times: Float32Array, centers: Float32Array): Float32Array {
+  const gn = Math.floor(times.length / 6);
+  const map = new Map<number, [number, number, number, number]>();
+  for (let g = 0; g < gn; g++) {
+    const t = times[g * 6];
+    let s = map.get(t);
+    if (!s) { s = [0, 0, 0, 0]; map.set(t, s); }
+    s[0] += centers[g * 18]; s[1] += centers[g * 18 + 1]; s[2] += centers[g * 18 + 2]; s[3]++;
+  }
+  const out = new Float32Array(gn * 6 * 3);
+  for (let g = 0; g < gn; g++) {
+    const s = map.get(times[g * 6])!;
+    const px = s[0] / s[3], py = s[1] / s[3], pz = s[2] / s[3];
+    for (let k = 0; k < 6; k++) {
+      const o = (g * 6 + k) * 3;
+      out[o] = px; out[o + 1] = py; out[o + 2] = pz;
+    }
+  }
+  return out;
 }

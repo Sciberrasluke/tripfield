@@ -9,7 +9,7 @@
 import type { ReactiveLevels } from '../audio/engine';
 import { isTimeframeId, type TimeframeId } from '../data/timeframe';
 import { storyInsight } from '../data/insights';
-import { buildReplayEvents, LazyAudioEngine, preloadAudioRuntime } from '../audio/lazy';
+import { buildComposedEvents, LazyAudioEngine, preloadAudioRuntime } from '../audio/lazy';
 import type { AudioEvent } from '../audio/schedule';
 import { MAX_FILE_BYTES } from '../data/limits';
 import { availabilityFromSummary, summarise, type Availability } from '../data/summary';
@@ -18,7 +18,7 @@ import type { CamState, ScreenPoint } from '../render/camera';
 import { ACT_MS, actLabel, actMsForPoints, actRef, cinematics, CROSS_MS, CROSS_PRE_MS, cycleAt, styleForAct, type ArtStyle, type CycleFrame } from '../render/cycle';
 import { artMetaAt, artMetaCount } from '../render/artRegistry';
 import { buildArtSceneNow, loadArtBuilders } from '../render/artRuntime';
-import type { Programme } from '../render/programme';
+import { unifiedWorks, type Programme } from '../render/programme';
 import { attachControls } from '../render/controls';
 import { FieldRenderer, type StyleInput } from '../render/engine';
 import { hitMetrics, pickHit, resolveFocus } from '../render/focus';
@@ -128,8 +128,13 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     if (!s.trips.length) return null;
     return programmeForTrips(s.trips);
   }
+  let currentPresetId: PresetId = 'roads';
   function worksFor(s: AppState) {
-    return programmeFor(s)?.chapters[s.presetId]?.works;
+    const p = programmeFor(s);
+    if (!p) return undefined;
+    if (s.presetId === 'receipt') return p.chapters.receipt.works;
+    const av = getMeta(s.trips).available as Partial<Record<PresetId, boolean>>;
+    return unifiedWorks(p, s.seed, av);
   }
   function refFor(s: AppState, act: number) {
     const works = worksFor(s);
@@ -248,7 +253,11 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   const quality = createQualityController({
     initial: Math.min(typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1,
       typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 1.5 : 2),
-    apply: (scale) => engine.setPixelRatio(scale),
+    apply: (scale) => {
+      engine.setPixelRatio(scale);
+      // Phase-1 post ladder: drop bloom first on weak GPUs (30 fps floor).
+      engine.setPostQuality(scale >= 1.5 ? 3 : scale >= 1 ? 2 : scale >= 0.75 ? 1 : 0);
+    },
   });
   const readout = createReadout(piece);
   let noticeDismissed = false;
@@ -337,6 +346,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   let lastContact = 0;
   let driftOn = false;
   let reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  engine.setPostReducedMotion(reduced);
   // Tilt is a handheld feature: on devices with a fine hover pointer (desktop) the API exists but
   // can only report unavailable, so start in that state rather than offering a dead control.
   const tiltInsecure = typeof window !== 'undefined' && window.isSecureContext === false;
@@ -728,9 +738,10 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     const plans = storySegmentsFor(s.presetId, s.seed, worksFor(s), {
       clockAct: cycleAct, incomingAct: cycleIncomingAct, sceneArtIndex, style: cycleStyle,
     });
-    return plans.map((seg) => ({
+    const segs = plans.map((seg) => ({
       artIndex: seg.artIndex, style: styleInput(seg.style), styleIndex: seg.styleIndex,
     }));
+    return segs;
   }
 
   function storyOverlayData(s: AppState): StoryOverlay {
@@ -980,11 +991,14 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     const total = actSec * acts - skipSec;
     const events: AudioEvent[] = [];
     const firstRef = refFor(s, startAct);
-    const ambientBase = buildReplayEvents(s.trips, s.presetId, m.tMax, s.seed, {
-      durationSec: total + 3, direction: 'forward', styleIndex: firstRef.styleIndex,
+    // Phase-1 composed score (docs/2026-12-29-phase1-registers-design.md §3.3): groove clock +
+    // moving harmony + melody contour + phrases, one call per act. Same AudioEvent format, so the
+    // existing engine/voices consume it unchanged.
+    const ambientBase = buildComposedEvents(s.trips, s.presetId, m.tMax, s.seed, {
+      durationSec: total + 3, direction: 'forward', styleIndex: firstRef.styleIndex, actIndex: startAct,
     });
     for (const ev of ambientBase) {
-      // buildReplayEvents clamps its duration at MAX_DURATION_SEC (80 s); a four-act stream chunk
+      // buildComposedScore clamps its duration at MAX_DURATION_SEC (80 s); a four-act stream chunk
       // on a large export can run longer (up to 131 s). Stretch the single ambient bed to the full
       // chunk (+3 s overlap) so the harmonic floor does not drop out mid-chunk.
       if (isAmbient(ev.kind)) events.push({ ...ev, dur: total + 3 });
@@ -993,8 +1007,8 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
       const act = startAct + j;
       const skip = j === 0 ? skipSec : 0;
       const ref = refFor(s, act);
-      const base = buildReplayEvents(s.trips, s.presetId, m.tMax, s.seed, {
-        durationSec: actSec, direction: 'forward', styleIndex: ref.styleIndex,
+      const base = buildComposedEvents(s.trips, s.presetId, m.tMax, s.seed, {
+        durationSec: actSec, direction: 'forward', styleIndex: ref.styleIndex, actIndex: act,
       });
       const shift = j === 0 ? -skip : (actSec - skipSec) + (j - 1) * actSec;
       for (const ev of base) {
@@ -1155,6 +1169,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     };
   }
   function paintStyleChrome(style: ArtStyle): void {
+    piece.dataset.artPreset = store.get().presetId;
     piece.dataset.texture = style.texture;
     piece.style.setProperty('--art-accent', style.accent);
   }
@@ -1162,9 +1177,9 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     engine.setStyle(styleInput(style));
     paintStyleChrome(style);
   }
-  function actScene(s: AppState, artIndex: number, cutoff: number): PresetScene {
-    const sliceReveal = !PRESETS[s.presetId].aggregate && s.presetId !== 'receipt';
-    return buildArtSceneNow(s.presetId, artIndex, s.trips, sliceReveal ? Infinity : cutoff, s.seed);
+  function actScene(s: AppState, artIndex: number, cutoff: number, presetId: PresetId = s.presetId): PresetScene {
+    const sliceReveal = !PRESETS[presetId].aggregate && presetId !== 'receipt';
+    return buildArtSceneNow(presetId, artIndex, s.trips, sliceReveal ? Infinity : cutoff, s.seed);
   }
   function sceneShotPoints(scene: PresetScene, preset: PresetId): Vec3[] {
     if (preset === 'receipt') {
@@ -1242,8 +1257,9 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
       try {
         const ref = refFor(cur, act);
         const m = getMeta(cur.trips);
-        const scene = actScene(cur, ref.artTypeIndex, m.tMax);
-        pendingIncoming = { act, presetId: cur.presetId, tripsRef, scene, style: ref.style };
+        const rp = ref.presetId ?? cur.presetId;
+        const scene = actScene(cur, ref.artTypeIndex, m.tMax, rp);
+        pendingIncoming = { act, presetId: rp, tripsRef, scene, style: ref.style };
       } catch {
         /* enterIncomingAct will retry once at the boundary and report a failure cleanly */
       }
@@ -1251,8 +1267,9 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   }
   function enterIncomingAct(s: AppState, incomingAct: number): void {
     const ref = refFor(s, incomingAct);
+    const refPreset = ref.presetId ?? s.presetId;
     const pre = pendingIncoming && pendingIncoming.act === incomingAct
-      && pendingIncoming.presetId === s.presetId && pendingIncoming.tripsRef === s.trips
+      && pendingIncoming.presetId === refPreset && pendingIncoming.tripsRef === s.trips
       ? pendingIncoming : null;
     pendingIncoming = null;
     const style = pre ? pre.style : ref.style;
@@ -1262,7 +1279,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
       scene = pre.scene;
     } else {
       try {
-        scene = actScene(s, ref.artTypeIndex, m.tMax);
+        scene = actScene(s, ref.artTypeIndex, m.tMax, refPreset);
       } catch {
         // Mark the act as failed once; keep the current layer/label and never retry every frame.
         cycleIncomingFailedAct = incomingAct;
@@ -1279,13 +1296,16 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     engine.setBuildProgress(0);
     currentScene = scene;
     sceneDefaultCam = cameraOf(scene);
-    engine.setParallaxMode(parallaxModeFor(s.presetId));
+    const switchedChapter = refPreset !== currentPresetId;
+    currentPresetId = refPreset;
+    engine.setParallaxMode(parallaxModeFor(refPreset));
+    if (switchedChapter) engine.setCamera(cameraOf(scene));
     updateVisibleHits();
     validateFocus();
     updateVisuals();
     paintStyleChrome(style);
-    freshCine(scene, style, s.presetId, true);
-    cycleLabel = actLabel(artMetaAt(s.presetId, ref.artTypeIndex).name, style);
+    freshCine(scene, style, refPreset, true);
+    cycleLabel = actLabel(artMetaAt(refPreset, ref.artTypeIndex).name, style);
     updateRail(s);
     engine.requestRender();
   }
@@ -1305,12 +1325,13 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
       const ref = refFor(s, frame.act);
       // Only adopt the incoming act's label/style if its scene actually transitioned in.
       if (sceneArtIndex === ref.artTypeIndex) {
+        currentPresetId = ref.presetId ?? s.presetId;
         cycleArtIndex = ref.artTypeIndex;
         cycleStyle = frame.style;
-        cycleLabel = actLabel(artMetaAt(s.presetId, ref.artTypeIndex).name, frame.style);
+        cycleLabel = actLabel(artMetaAt(currentPresetId, ref.artTypeIndex).name, frame.style);
         paintStyleChrome(frame.style);
+        audio.setPreset(currentPresetId);
       }
-      updateRail(s);
     }
     // Prebuild the next act's geometry outside the animation frame once this act is past halfway.
     if (!reduced && s.sheet === null && frame.incomingAct === null && frame.progress > 0.5) {
@@ -1326,8 +1347,10 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     const firstRef = refFor(s, 0);
     // After a reduced-motion / sheet reset the engine may still hold a later act's scene; make sure
     // act 0's art type is the one on screen before its style, label and build reveal are applied.
+    const firstPreset = firstRef.presetId ?? s.presetId;
+    currentPresetId = firstPreset;
     if (!currentScene || sceneArtIndex !== firstRef.artTypeIndex) {
-      if (!safeBuildScene(s, s.cutoff, firstRef.artTypeIndex)) return;
+      if (!safeBuildScene(s, s.cutoff, firstRef.artTypeIndex, firstPreset)) return;
     }
     cycleResetPending = false;
     cycleIncomingFailedAct = -1;
@@ -1338,12 +1361,12 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     cycleArtIndex = firstRef.artTypeIndex;
     cycleFrame = cycleAt(0, m.tMin, m.tMax, artMetaCount(s.presetId), s.seed, actMs, worksFor(s));
     cycleStyle = cycleFrame.style;
-    cycleLabel = actLabel(artMetaAt(s.presetId, cycleFrame.artTypeIndex).name, cycleStyle);
+    cycleLabel = actLabel(artMetaAt(currentPresetId, cycleFrame.artTypeIndex).name, cycleStyle);
     applyStyle(cycleStyle);
     paintStyleChrome(cycleStyle);
     buildElapsed = 0;
     engine.setBuildProgress(0);
-    if (currentScene) freshCine(currentScene, cycleStyle, s.presetId, false);
+    if (currentScene) freshCine(currentScene, cycleStyle, currentPresetId, false);
     camMoveKey = '';
     camMoveTime = 0;
     camNextRetarget = 0;
@@ -1675,8 +1698,12 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   }
   const controls = attachControls(glCanvas, {
     getCamera: () => (cineOwned ? engine.getEffectiveCamera() : store.get().camera),
-    setCamera: (cam, _reason) => {
+    setCamera: (rawCam, _reason) => {
       if (store.get().phase !== 'piece' || store.get().sheet !== null) return;
+      // Phase 1K: cap zoom-out relative to the current form's default framing so dragging/wheel
+      // never pulls back into empty void; the scene stays screen-filling.
+      const maxOut = Math.max(0.8, sceneDefaultCam.dist * 1.16);
+      const cam = { ...rawCam, dist: Math.min(rawCam.dist, maxOut) };
       if (cineOwned) {
         claimCameraFromAutopilot(cam);
         scheduleDriftCheck();
@@ -1851,17 +1878,17 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   }
 
   // ---- scene building / sync ----
-  function buildScene(s: AppState, cutoff: number, artIndex = 0): void {
+  function buildScene(s: AppState, cutoff: number, artIndex = 0, presetId: PresetId = s.presetId): void {
     // Slice-reveal art types build full history and reveal trips in the shader via aTime/uCutoff;
     // aggregate art types (CLOCK) + RECEIPT are cutoff-shaped and rebuild during the first reveal.
     sceneArtIndex = artIndex;
-    const sliceReveal = !PRESETS[s.presetId].aggregate && s.presetId !== 'receipt';
-    currentScene = sceneFor(s.presetId, s.trips, sliceReveal ? Infinity : cutoff, s.seed, artIndex);
+    const sliceReveal = !PRESETS[presetId].aggregate && presetId !== 'receipt';
+    currentScene = sceneFor(presetId, s.trips, sliceReveal ? Infinity : cutoff, s.seed, artIndex);
     sceneDefaultCam = cameraOf(currentScene);
     engine.setScene(currentScene);
-    engine.setParallaxMode(parallaxModeFor(s.presetId));
+    engine.setParallaxMode(parallaxModeFor(presetId));
     engine.setCutoff(cutoff);
-    if (s.presetId === 'receipt') {
+    if (presetId === 'receipt') {
       receiptBuiltCutoff = cutoff;
       receiptLastBuild = performance.now();
     }
@@ -1872,9 +1899,9 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   }
 
   /** Scene-build boundary: a builder throw shows a plain error instead of a dead page. */
-  function safeBuildScene(s: AppState, cutoff: number, artIndex = 0): boolean {
+  function safeBuildScene(s: AppState, cutoff: number, artIndex = 0, presetId: PresetId = s.presetId): boolean {
     try {
-      buildScene(s, cutoff, artIndex);
+      buildScene(s, cutoff, artIndex, presetId);
       return true;
     } catch {
       store.dispatch({ type: 'FAILED', kind: 'render' });
@@ -1890,7 +1917,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   }
   function updateRail(s: AppState): void {
     const m = getMeta(s.trips);
-    const artLegend = cycleActive || sceneArtIndex === cycleArtIndex ? artMetaAt(s.presetId, cycleArtIndex).legend : '';
+    const artLegend = cycleActive || sceneArtIndex === cycleArtIndex ? artMetaAt(currentPresetId, cycleArtIndex).legend : '';
     rail.update(s, { live: cycleActive ? cycleLabel : null, available: m.available, reduced, legend: artLegend || undefined });
     updateArtNav();
     updateViewInset();
@@ -2240,7 +2267,6 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
         }
       }
     }
-    updateRail(s);
   }
 
   // ---- audio-reactive beat style shifts: notes/braams flip palette/glyph/texture on accents ----
@@ -2375,6 +2401,12 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   }
 
   function updateCinematic(now: number, dt: number, s: AppState): void {
+    // FIELD LOG (receipt) is a flat specimen card: no cinematic orbit, shots, drift, push-in
+    // or focus travel — it stays straight-on and shows the whole card, as designed.
+    if (s.presetId === 'receipt') {
+      engine.setAutoCamera({ az: 0, pol: 0, distMul: 1, target: null, mix: 0, zoomTarget: null });
+      return;
+    }
     if (!cycleActive || reduced || s.sheet !== null || s.phase !== 'piece') return;
     if (!cineOwned) {
       if (gestureActive) return;
@@ -2482,11 +2514,6 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     const gap = Math.hypot(cineGoal[0] - cineTarget[0], cineGoal[1] - cineTarget[1], cineGoal[2] - cineTarget[2]);
     const travel = Math.max(0, Math.min(1, gap / 0.55));
     zoom *= 1 - 0.52 * travel;
-    if (s.presetId === 'receipt') {
-      distMul = Math.max(distMul, 0.88);
-      zoom = 0.86;
-      truck = 0; pedestal = 0; dolly = 0; roll *= 0.6;
-    }
     engine.setAutoCamera({ az, pol, distMul, target: cineTarget, mix: cineMix, zoomTarget: zoom, roll, truck, pedestal, dolly });
   }
 
@@ -2557,6 +2584,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
     const reactHigh = soundLive ? snapReactive(audioReactive.high) : 0;
     const reactBeat = soundLive ? snapReactive(beatPulse) : 0;
     engine.setAudioReactive(reactLevel, reactBass, reactHigh, reactBeat);
+    engine.setPostAudio(reactLevel, reactBass, reactHigh, reactBeat);
     const veil = Math.min(0.88, reactLevel * 0.34 + reactBass * 0.52 + reactHigh * 0.12 + reactBeat * 0.42);
     const veilText = veil === 0 ? '0' : veil.toFixed(3);
     if (audioVeil.style.opacity !== veilText) audioVeil.style.opacity = veilText;
@@ -2598,6 +2626,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const onReducedChange = (): void => {
     reduced = mq ? mq.matches : false;
+    engine.setPostReducedMotion(reduced);
     quality.resetWindow();
     if (reduced) {
       clearIncomingPrebuild();

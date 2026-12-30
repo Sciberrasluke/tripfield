@@ -27,6 +27,9 @@ import {
 } from './biome';
 import { cityInBloom, grassway, roadBouquet } from './travel';
 import { decorateScene } from './ambience';
+import { motionFor } from './motion';
+import { relaxSceneCrowding, tileGroundScene } from './clusterLayout';
+import { luminousField } from './families/signal';
 
 export interface ArtType extends ArtMeta {
   build(trips: Trip[], cutoff: number, seed: number): PresetScene;
@@ -1000,6 +1003,472 @@ const odoScroll: Builder = (trips, cutoff, seed) => {
   };
 };
 
+
+/**
+ * PARTICLE OCEAN (Phase 1G): one TRIPFIELD bloom() flower per ride, laid out with art-direction
+ * rules so any dataset (including a single corridor) fills the 3D volume:
+ *  - x/z start from pickup geography, blended with a golden-angle disc when the geography is
+ *    collapsed to a line (corridor data), so it never stacks into a column;
+ *  - minimum-distance relaxation (>= 0.17 world units) pushes flower centres apart;
+ *  - height from km + hour; petal count/layers from hour + fare; size from km; accent from fare;
+ *  - point glyphs and sparse symbols cluster around every flower AND dust fills the full box
+ *    (including edges/corners) so nothing sits on an empty edge.
+ */
+function particleOcean(trips: Trip[], cutoff: number, seed: number): PresetScene {
+  const pb = new PointBuilder();
+  const lb = new LineBuilder();
+  const gb = new GlyphBuilder();
+  const rng = mulberry32((Math.trunc(seed) >>> 0) ^ 0x9e3779b9);
+  const pool = poolOf(trips, cutoff);
+  const hits: Hit[] = [];
+  const DATUM = -8.64e15;
+  const chars = ['*', '+', 'X', '0', '1', ':', '='];
+  const TAU = Math.PI * 2;
+  const clampN = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+  const norm = (v: number, lo: number, hi: number): number => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  for (const t of pool) {
+    if (t.lat0 === null || t.lng0 === null) continue;
+    minLat = Math.min(minLat, t.lat0); maxLat = Math.max(maxLat, t.lat0);
+    minLng = Math.min(minLng, t.lng0); maxLng = Math.max(maxLng, t.lng0);
+  }
+  const lngSpan = Number.isFinite(minLng) ? maxLng - minLng : 0;
+  const latSpan = Number.isFinite(minLat) ? maxLat - minLat : 0;
+  const hasGeo = (lngSpan > 1e-6) || (latSpan > 1e-6);
+  // corridor data (one axis collapsed) gets a stronger structured golden-angle fill
+  const aspect = lngSpan > 1e-9 && latSpan > 1e-9 ? Math.min(lngSpan, latSpan) / Math.max(lngSpan, latSpan) : 0;
+  const structBlend = aspect < 0.25 ? 0.72 : 0.34;
+  const MAXF = 160;
+  const count = pool.length > 0 ? Math.min(MAXF, pool.length) : 0;
+  const pos: V3[] = [];
+  for (let i = 0; i < count; i++) {
+    const ti = pool.length > MAXF ? Math.floor((i + 0.5) * pool.length / MAXF) : i;
+    const trip = pool[Math.min(pool.length - 1, ti)];
+    const km = trip.km !== null ? trip.km : 6;
+    const kmN = clampN(km / 20, 0, 1);
+    // golden-angle disc fill (staggered radius so points spread through the whole plane)
+    const ga = Math.PI * (3 - Math.sqrt(5));
+    const rr = 0.16 + Math.sqrt((i + 0.5) / Math.max(1, count)) * 0.70;
+    const th = i * ga + rng() * 0.25;
+    const sx = Math.cos(th) * rr, sz = Math.sin(th) * rr;
+    let x: number, z: number;
+    if (hasGeo && trip.lat0 !== null && trip.lng0 !== null) {
+      const gx = (norm(trip.lng0, minLng, maxLng) - 0.5) * 1.5 + (rng() - 0.5) * 0.08;
+      const gz = (0.5 - norm(trip.lat0, minLat, maxLat)) * 1.5 + (rng() - 0.5) * 0.08;
+      x = gx * (1 - structBlend) + sx * structBlend;
+      z = gz * (1 - structBlend) + sz * structBlend;
+    } else { x = sx; z = sz; }
+    const y = -0.55 + kmN * 0.95 + (trip.hour / 24 - 0.5) * 0.18;
+    pos.push([clampN(x, -0.86, 0.86), clampN(y, -0.78, 0.7), clampN(z, -0.86, 0.86)]);
+  }
+  // minimum-distance relaxation in 3D so flowers never bunch into a column/clump
+  const MIN_D = 0.17;
+  for (let it = 0; it < 16; it++) {
+    for (let a = 0; a < pos.length; a++) {
+      for (let b = a + 1; b < pos.length; b++) {
+        const A = pos[a], B = pos[b];
+        let dx = B[0] - A[0], dy = (B[1] - A[1]) * 0.8, dz = B[2] - A[2];
+        let d = Math.hypot(dx, dy, dz);
+        if (d < 1e-5) { dx = (rng() - 0.5) * 0.01; dz = (rng() - 0.5) * 0.01; d = Math.hypot(dx, dz); }
+        if (d < MIN_D) {
+          const push = (MIN_D - d) * 0.5 / d;
+          A[0] -= dx * push; A[1] -= dy * push * 0.8; A[2] -= dz * push;
+          B[0] += dx * push; B[1] += dy * push * 0.8; B[2] += dz * push;
+        }
+      }
+    }
+    for (const p of pos) {
+      p[0] = clampN(p[0], -0.86, 0.86); p[1] = clampN(p[1], -0.78, 0.7); p[2] = clampN(p[2], -0.86, 0.86);
+    }
+  }
+  // flowers: original TRIPFIELD bloom() language, one per ride
+  for (let i = 0; i < count; i++) {
+    const ti = pool.length > MAXF ? Math.floor((i + 0.5) * pool.length / MAXF) : i;
+    const trip = pool[Math.min(pool.length - 1, ti)];
+    const t = trip.t0;
+    const km = trip.km !== null ? trip.km : 6;
+    const kmN = clampN(km / 20, 0, 1);
+    const [x, y, z] = pos[i];
+    const size = 0.055 + 0.07 * kmN;
+    const petals = clampN(5 + (trip.hour % 4) + (trip.fareRank !== null && trip.fareRank > 0.68 ? 1 : 0), 5, 9);
+    const layers = km > 16 ? 3 : 2;
+    const accent = trip.fareRank !== null ? 0.2 + 0.65 * clampN(trip.fareRank, 0, 1) : 0.3 + rng() * 0.4;
+    const normal: V3 = [x * 0.4 + (rng() - 0.5) * 0.5, 0.85 + rng() * 0.2, z * 0.4 + (rng() - 0.5) * 0.5];
+    const nl = Math.hypot(normal[0], normal[1], normal[2]) || 1;
+    normal[0] /= nl; normal[1] /= nl; normal[2] /= nl;
+    bloom(lb, pb, x, y, z, normal, size, petals, layers, 0.82 + rng() * 0.16, accent, t, rng() * TAU, 0.22 + rng() * 0.16, true);
+    lb.add(x, y - size * 0.35, z, x, y, z, 0.42, accent * 0.8, t);
+    hits.push({ key: i, t, a: [x, y, z], tripIndex: trips.indexOf(trip), text: trip.city ?? undefined });
+    // local cloud of mixed particles around each flower, sized to fill the gap to its neighbour
+    for (let j = 0; j < 5; j++) {
+      const a = rng() * TAU, ph = Math.acos(2 * rng() - 1), rr2 = 0.08 + rng() * 0.16;
+      pb.add(clampN(x + Math.sin(ph) * Math.cos(a) * rr2, -0.92, 0.92), clampN(y + Math.cos(ph) * rr2, -0.86, 0.86),
+        clampN(z + Math.sin(ph) * Math.sin(a) * rr2, -0.92, 0.92), 0.32 + rng() * 0.5, rng(), t);
+    }
+  }
+  // sparse symbols anchored to flowers
+  const glyphCount = Math.max(24, count);
+  for (let i = 0; i < glyphCount; i++) {
+    const base = pos.length > 0 ? pos[i % pos.length] : [0, 0, 0] as V3;
+    const ch = chars[Math.floor(rng() * chars.length)];
+    const alt = chars[(chars.indexOf(ch) + 1 + Math.floor(rng() * 3)) % chars.length];
+    const tt = pool.length > 0 ? pool[i % pool.length].t0 : DATUM;
+    gb.add(ch, alt, clampN(base[0] + (rng() - 0.5) * 0.14, -0.9, 0.9), clampN(base[1] + 0.04 + (rng() - 0.5) * 0.12, -0.84, 0.84),
+      clampN(base[2] + (rng() - 0.5) * 0.14, -0.9, 0.9), 0.038 + rng() * 0.03, 0.6 + rng() * 0.3, 0.5 + rng() * 0.35, tt);
+  }
+  // full-volume dust: jittered 3D grid so corners and edges are populated evenly
+  const cells = 6;
+  for (let gx = 0; gx < cells; gx++) for (let gy = 0; gy < 4; gy++) for (let gz = 0; gz < cells; gz++) {
+    if (rng() < 0.25) continue;
+    const x = -0.92 + ((gx + 0.15 + rng() * 0.7) / cells) * 1.84;
+    const y = -0.86 + ((gy + 0.15 + rng() * 0.7) / 4) * 1.72;
+    const z = -0.92 + ((gz + 0.15 + rng() * 0.7) / cells) * 1.84;
+    const trip = pool.length > 0 ? pool[Math.floor(rng() * pool.length)] : undefined;
+    pb.add(x, y, z, 0.14 + rng() * 0.38, rng(), trip ? trip.t0 : DATUM);
+  }
+  return {
+    points: pb.build(), lines: lb.build(), glyphs: gb.build(),
+    bounds: { min: [-0.96, -0.88, -0.96], max: [0.96, 0.88, 0.96] },
+    camera: { azimuthDeg: 12, polarDeg: 68, distanceMul: 1.95 }, aggregate: false, hits,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Phase 1F — new native-3D art types (geometric flora / sci-fi)       */
+/* ------------------------------------------------------------------ */
+
+type V3 = [number, number, number];
+
+function poolOf(trips: Trip[], cutoff: number): Trip[] {
+  const src = trips.filter((t) => t.t0 <= cutoff);
+  return src.length > 0 ? src : trips;
+}
+function makeRng(seed: number, salt: number): () => number {
+  return mulberry32(((Math.trunc(seed) >>> 0) ^ salt) >>> 0);
+}
+
+/**
+ * CHANDELIER (ROOTS, roads): a suspended 3D mobile — three tilted rings hung from a central apex,
+ * with TRIPFIELD bloom() flowers dangling on stems beneath the rings. One bloom per ride; hang
+ * length and petal count from distance/hour/fare; orbitable native geometry with a clear
+ * silhouette and negative space inside. Replaces TRELLIS.
+ */
+function bloomChandelier(trips: Trip[], cutoff: number, seed: number): PresetScene {
+  const pb = new PointBuilder(); const lb = new LineBuilder();
+  const rng = makeRng(seed, 0x3ad192c7);
+  const pool = poolOf(trips, cutoff);
+  const hits: Hit[] = [];
+  const t0 = pool.length > 0 ? pool[0].t0 : 0;
+  const TAU = Math.PI * 2;
+  const tiers = [
+    { y: 0.56, r: 0.60, tilt: 0.05 },
+    { y: 0.28, r: 0.44, tilt: -0.05 },
+    { y: 0.02, r: 0.28, tilt: 0.04 },
+  ];
+  const apex: V3 = [0, 0.86, 0];
+  // suspension cables from apex to each ring's front/back leaves + centre hub
+  for (let ti = 0; ti < tiers.length; ti++) {
+    const tr = tiers[ti];
+    for (const a of [0.5, 2.6, 4.7]) {
+      const px = Math.cos(a + ti * 0.4) * tr.r, pz = Math.sin(a + ti * 0.4) * tr.r;
+      lb.add(apex[0], apex[1], apex[2], px, tr.y + Math.sin(a * 2) * tr.tilt, pz, 0.32, 0.12, t0);
+    }
+    // hub cable
+    lb.add(0, apex[1], 0, 0, tr.y, 0, 0.42, 0.2, t0);
+    // double ring line (tilted)
+    for (const rr of [tr.r, tr.r + 0.007]) {
+      const segs = 56;
+      for (let i = 1; i <= segs; i++) {
+        const a0 = ((i - 1) / segs) * TAU, a1 = (i / segs) * TAU;
+        lb.add(Math.cos(a0) * rr, tr.y + Math.sin(a0 * 2) * tr.tilt, Math.sin(a0) * rr,
+          Math.cos(a1) * rr, tr.y + Math.sin(a1 * 2) * tr.tilt, Math.sin(a1) * rr, 0.66, 0.18, t0);
+      }
+    }
+    // small hub ring
+    if (ti === 0) {
+      for (let i = 1; i <= 16; i++) {
+        const a0 = ((i - 1) / 16) * TAU, a1 = (i / 16) * TAU;
+        lb.add(Math.cos(a0) * 0.05, tr.y, Math.sin(a0) * 0.05, Math.cos(a1) * 0.05, tr.y, Math.sin(a1) * 0.05, 0.7, 0.25, t0);
+      }
+    }
+  }
+  // one bloom per ride, hung under the rings (even angular slots, jittered; min spacing kept)
+  const n = pool.length > 0 ? Math.min(48, Math.max(6, pool.length)) : 0;
+  const slots: { tier: number; angle: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const tier = i % tiers.length;
+    const per = Math.ceil(n / tiers.length);
+    const k = Math.floor(i / tiers.length);
+    slots.push({ tier, angle: (k / per) * TAU + tier * 0.7 + (rng() - 0.5) * (TAU / per) * 0.35 });
+  }
+  for (let i = 0; i < n; i++) {
+    const trip = pool[pool.length > 48 ? Math.floor((i + 0.5) * pool.length / 48) % pool.length : i % pool.length];
+    const t = trip.t0;
+    const km = trip.km !== null ? trip.km : 6;
+    const kmN = Math.min(1, km / 20);
+    const tr = tiers[slots[i].tier];
+    const a = slots[i].angle;
+    const rx = Math.cos(a) * tr.r, rz = Math.sin(a) * tr.r;
+    const ry = tr.y + Math.sin(a * 2) * tr.tilt;
+    const hang = 0.14 + rng() * 0.14 + kmN * 0.12;
+    const fx = rx * 0.92, fy = ry - hang, fz = rz * 0.92;
+    const size = 0.06 + 0.07 * kmN;
+    const petals = Math.max(5, Math.min(9, 5 + (trip.hour % 4) + (trip.fareRank !== null && trip.fareRank > 0.68 ? 1 : 0)));
+    const layers = km > 15 ? 3 : 2;
+    const accent = trip.fareRank !== null ? 0.2 + 0.65 * Math.max(0, Math.min(1, trip.fareRank)) : 0.3 + rng() * 0.4;
+    // hanging stem + a small leaf pair
+    lb.add(rx, ry, rz, fx, fy, fz, 0.5, accent * 0.8, t);
+    lb.add(rx, ry - hang * 0.35, rz, fx + Math.cos(a + 1.2) * 0.07, fy + 0.10, fz + Math.sin(a + 1.2) * 0.07, 0.35, accent * 0.7, t);
+    lb.add(rx, ry - hang * 0.55, rz, fx + Math.cos(a - 1.2) * 0.06, fy + 0.14, fz + Math.sin(a - 1.2) * 0.06, 0.3, accent * 0.6, t);
+    // the bloom faces down/outward (hanging chandelier flower)
+    const nx = rx * 0.5, ny = -0.85, nz = rz * 0.5;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    bloom(lb, pb, fx, fy, fz, [nx / nl, ny / nl, nz / nl], size, petals, layers, 0.86 + rng() * 0.12, accent, t, rng() * TAU, 0.26, true);
+    // crystal drop below the bloom
+    pb.add(fx, fy - size * 0.5, fz, 0.7, accent, t);
+    if (i < 20) hits.push({ key: i, t, a: [fx, fy, fz], tripIndex: trips.indexOf(trip), text: trip.city ?? undefined });
+  }
+  return {
+    points: pb.build(), lines: lb.build(),
+    bounds: { min: [-0.78, -0.56, -0.78], max: [0.78, 0.90, 0.78] },
+    camera: { azimuthDeg: 22, polarDeg: 62, distanceMul: 1.9 }, aggregate: false, hits,
+  };
+}
+
+/**
+ * GLASSHOUSE (CANOPY, city): a ribbed wireframe dome over a bed of geometric flowers placed by
+ * the trips. Orbitable architecture — the canopy of ribs reads clearly in 3D with flowers inside.
+ */
+function glasshouseDome(trips: Trip[], cutoff: number, seed: number): PresetScene {
+  const pb = new PointBuilder(); const lb = new LineBuilder();
+  const rng = makeRng(seed, 0x9f1e3c4d);
+  const pool = poolOf(trips, cutoff);
+  const hits: Hit[] = [];
+  const t0 = pool.length > 0 ? pool[0].t0 : 0;
+  const R = 0.8, baseY = -0.56, height = 1.34;
+  // meridians
+  const ribs = 12;
+  for (let r = 0; r < ribs; r++) {
+    const az = (r / ribs) * Math.PI * 2;
+    let prev: V3 | null = null;
+    for (let i = 0; i <= 20; i++) {
+      const a = (i / 20) * (Math.PI / 2);
+      const rad = Math.cos(a) * R;
+      const p: V3 = [Math.sin(az) * rad, baseY + Math.sin(a) * height, Math.cos(az) * rad];
+      if (prev) lb.add(prev[0], prev[1], prev[2], p[0], p[1], p[2], 0.78, 0.15, t0);
+      prev = p;
+    }
+  }
+  // latitude rings
+  for (const frac of [0.18, 0.42, 0.68, 0.9]) {
+    const a = frac * (Math.PI / 2);
+    const rad = Math.cos(a) * R, y = baseY + Math.sin(a) * height;
+    const segs = 40;
+    for (let i = 1; i <= segs; i++) {
+      const a0 = ((i - 1) / segs) * Math.PI * 2, a1 = (i / segs) * Math.PI * 2;
+      lb.add(Math.sin(a0) * rad, y, Math.cos(a0) * rad, Math.sin(a1) * rad, y, Math.cos(a1) * rad, 0.55, 0.2, t0);
+    }
+  }
+  // base ring double line
+  for (const rr of [R, R * 0.965]) {
+    const segs = 48;
+    for (let i = 1; i <= segs; i++) {
+      const a0 = ((i - 1) / segs) * Math.PI * 2, a1 = (i / segs) * Math.PI * 2;
+      lb.add(Math.sin(a0) * rr, baseY, Math.cos(a0) * rr, Math.sin(a1) * rr, baseY, Math.cos(a1) * rr, 0.65, 0.12, t0);
+    }
+  }
+  // soil grid rings (geometry for the bed)
+  for (const rr of [0.22, 0.42, 0.6]) {
+    const segs = 30;
+    for (let i = 1; i <= segs; i++) {
+      const a0 = ((i - 1) / segs) * Math.PI * 2, a1 = (i / segs) * Math.PI * 2;
+      lb.add(Math.sin(a0) * rr, baseY + 0.01, Math.cos(a0) * rr, Math.sin(a1) * rr, baseY + 0.01, Math.cos(a1) * rr, 0.24, 0.1, t0);
+    }
+  }
+  // flowers inside: golden-angle spiral on the bed, stem + rosette, size by km
+  const n = Math.min(34, Math.max(14, pool.length * 3));
+  const GA = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const trip = pool.length > 0 ? pool[i % pool.length] : undefined;
+    const t = trip ? trip.t0 : t0;
+    const km = trip && trip.km !== null ? trip.km : 6;
+    const rad = 0.08 + Math.sqrt((i + 0.5) / n) * 0.62;
+    const th = i * GA + rng() * 0.2;
+    const x = Math.sin(th) * rad, z = Math.cos(th) * rad;
+    const hs = 0.18 + 0.42 * Math.min(1, km / 18) + rng() * 0.12;
+    const topY = baseY + hs;
+    const size = 0.06 + 0.06 * Math.min(1, km / 20);
+    const petals = 5 + Math.floor(rng() * 5);
+    const spin = rng() * Math.PI;
+    // stem
+    lb.add(x, baseY, z, x, topY, z, 0.6, 0.25, t);
+    // two leaves along stem
+    for (let l = 0; l < 2; l++) {
+      const ly = baseY + hs * (0.35 + l * 0.3);
+      const la = th + l * 2.1 + 0.6;
+      const ll = 0.09 + rng() * 0.06;
+      lb.add(x, ly, z, x + Math.cos(la) * ll, ly + 0.05, z + Math.sin(la) * ll, 0.45, 0.35, t);
+    }
+    // original TRIPFIELD bloom() flower language (layered leaf petals + pollen centre)
+    const nx = (x * 0.3) + 0.05, ny = 0.92, nz = (z * 0.3) + 0.05;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    bloom(lb, pb, x, topY, z, [nx / nl, ny / nl, nz / nl], size * 1.1, petals, 2, 0.9, 0.4 + rng() * 0.5, t, spin, 0.26, true);
+    pb.add(x, topY + 0.01, z, 0.8, 0.5, t);
+    if (i < 18) hits.push({ key: i, t, a: [x, topY, z], tripIndex: trip ? trips.indexOf(trip) : undefined, text: trip?.city ?? undefined });
+  }
+  return {
+    points: pb.build(), lines: lb.build(),
+    bounds: { min: [-0.86, -0.62, -0.86], max: [0.86, 0.86, 0.86] },
+    camera: { azimuthDeg: 30, polarDeg: 58, distanceMul: 1.95 }, aggregate: false, hits,
+  };
+}
+
+/**
+ * SIGNAL GARDEN (HELIOTROPE, compass): a spherical array of flower-shaped receivers on a
+ * hemisphere of lattice rings, each rosette facing outward — a botanical radio telescope.
+ */
+function signalGarden(trips: Trip[], cutoff: number, seed: number): PresetScene {
+  const pb = new PointBuilder(); const lb = new LineBuilder();
+  const rng = makeRng(seed, 0x2c7b1e55);
+  const pool = poolOf(trips, cutoff);
+  const hits: Hit[] = [];
+  const t0 = pool.length > 0 ? pool[0].t0 : 0;
+  const R = 0.78, cy = -0.18;
+  // structural latitude rings + meridians (a light frame)
+  for (const latF of [-0.5, -0.15, 0.25, 0.6]) {
+    const y = latF; const rad = Math.sqrt(Math.max(0.01, R * R - y * y));
+    const segs = 44;
+    for (let i = 1; i <= segs; i++) {
+      const a0 = ((i - 1) / segs) * Math.PI * 2, a1 = (i / segs) * Math.PI * 2;
+      lb.add(Math.cos(a0) * rad, cy + y, Math.sin(a0) * rad, Math.cos(a1) * rad, cy + y, Math.sin(a1) * rad, 0.3, 0.15, t0);
+    }
+  }
+  // receiver rosettes on a Fibonacci sphere (upper 2/3), each facing outward
+  const n = Math.min(42, Math.max(20, pool.length * 4));
+  const GA = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const trip = pool.length > 0 ? pool[i % pool.length] : undefined;
+    const t = trip ? trip.t0 : t0;
+    const km = trip && trip.km !== null ? trip.km : 6;
+    const yy = 1 - (i / (n - 1)) * 1.55;               // 1..-0.55
+    const rad = Math.sqrt(Math.max(0, 1 - yy * yy));
+    const th = i * GA;
+    const nx = Math.cos(th) * rad, ny = yy, nz = Math.sin(th) * rad;
+    const p: V3 = [nx * R, cy + ny * R, nz * R * 0.82];
+    // tangent basis (e1, e2) perpendicular to outward normal
+    const up: V3 = Math.abs(ny) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    let e1: V3 = [up[1] * nz - up[2] * ny, up[2] * nx - up[0] * nz, up[0] * ny - up[1] * nx];
+    const l1 = Math.hypot(e1[0], e1[1], e1[2]) || 1; e1 = [e1[0] / l1, e1[1] / l1, e1[2] / l1];
+    const e2: V3 = [ny * e1[2] - nz * e1[1], nz * e1[0] - nx * e1[2], nx * e1[1] - ny * e1[0]];
+    const size = 0.07 + 0.055 * Math.min(1, km / 18);
+    const petals = 4 + Math.floor(rng() * 6);
+    const accent = 0.3 + rng() * 0.55;
+    // original TRIPFIELD bloom() flower facing outward from the array
+    bloom(lb, pb, p[0], p[1], p[2], [nx, ny, nz], size * 1.15, petals, 2, 0.85, accent, t, rng() * TAU, 0.18, true);
+    // outer ring + pulse dot + a short needle out from the array
+    const ringR = size * 1.28, seg = 14;
+    for (let j = 1; j <= seg; j++) {
+      const a0 = ((j - 1) / seg) * Math.PI * 2, a1 = (j / seg) * Math.PI * 2;
+      lb.add(p[0] + (e1[0] * Math.cos(a0) + e2[0] * Math.sin(a0)) * ringR,
+        p[1] + (e1[1] * Math.cos(a0) + e2[1] * Math.sin(a0)) * ringR,
+        p[2] + (e1[2] * Math.cos(a0) + e2[2] * Math.sin(a0)) * ringR,
+        p[0] + (e1[0] * Math.cos(a1) + e2[0] * Math.sin(a1)) * ringR,
+        p[1] + (e1[1] * Math.cos(a1) + e2[1] * Math.sin(a1)) * ringR,
+        p[2] + (e1[2] * Math.cos(a1) + e2[2] * Math.sin(a1)) * ringR, 0.55, accent * 0.8, t);
+    }
+    lb.add(p[0], p[1], p[2], p[0] + nx * 0.10, p[1] + ny * 0.10, p[2] + nz * 0.10, 0.5, accent, t);
+    pb.add(p[0] + nx * 0.055, p[1] + ny * 0.055, p[2] + nz * 0.055, 0.85, accent, t);
+    // signal pollen dots
+    pb.add(p[0] + (rng() - 0.5) * 0.16, p[1] + (rng() - 0.5) * 0.16, p[2] + (rng() - 0.5) * 0.16, 0.35, rng(), t);
+    if (i < 22) hits.push({ key: i, t, a: p, tripIndex: trip ? trips.indexOf(trip) : undefined, text: trip?.city ?? undefined });
+  }
+  // central seed core + mast
+  const core: V3 = [0, cy, 0];
+  for (let i = 1; i <= 10; i++) {
+    const a0 = ((i - 1) / 10) * Math.PI * 2, a1 = (i / 10) * Math.PI * 2;
+    lb.add(Math.cos(a0) * 0.14, cy, Math.sin(a0) * 0.14, Math.cos(a1) * 0.14, cy, Math.sin(a1) * 0.14, 0.8, 0.25, t0);
+  }
+  lb.add(core[0], cy - 0.78, 0, core[0], cy - 0.06, 0, 0.5, 0.2, t0);
+  pb.add(core[0], cy + 0.02, 0, 0.95, 0.5, t0);
+  return {
+    points: pb.build(), lines: lb.build(),
+    bounds: { min: [-0.86, -0.98, -0.86], max: [0.86, 0.72, 0.86] },
+    camera: { azimuthDeg: 26, polarDeg: 50, distanceMul: 1.95 }, aggregate: false, hits,
+  };
+}
+
+/**
+ * SEED ORBIT (RINGS, odo): a central geometric bloom with tilted orbital shells of seed pods and
+ * shell rings — 3D orrery of seeds and symbols. Orbitable native geometry.
+ */
+function seedOrbit(trips: Trip[], cutoff: number, seed: number): PresetScene {
+  const pb = new PointBuilder(); const lb = new LineBuilder();
+  const rng = makeRng(seed, 0x77aa3b11);
+  const pool = poolOf(trips, cutoff);
+  const hits: Hit[] = [];
+  const t0 = pool.length > 0 ? pool[0].t0 : 0;
+  const shells = 3;
+  // central bloom: original bloom() language on three orthogonal axes
+  const petalN = 12;
+  bloom(lb, pb, 0, 0, 0, [0, 1, 0], 0.25, petalN, 2, 0.85, 0.35, t0, 0.2, 0.22, true);
+  bloom(lb, pb, 0, 0, 0, [1, 0, 0.15], 0.2, petalN - 2, 2, 0.7, 0.3, t0, 0.9, 0.2, true);
+  bloom(lb, pb, 0, 0, 0, [0.1, 0.2, 1], 0.2, petalN - 2, 2, 0.7, 0.3, t0, 1.7, 0.2, true);
+  pb.add(0, 0, 0, 0.95, 0.5, t0);
+  // orbital shells: tilted rings + seed pods + dust
+  const podTotal = Math.min(34, Math.max(12, pool.length * 3));
+  let made = 0;
+  for (let s = 0; s < shells; s++) {
+    const rad = 0.36 + s * 0.20;
+    const tiltX = (s - 1) * 0.42 + (rng() - 0.5) * 0.16;
+    const tiltZ = (s - 1) * 0.3 + (rng() - 0.5) * 0.16;
+    // rotation matrix basis vectors for the ring plane
+    // build simple plane basis from normal n = ax; use e1 = normalize(cross(n, up)), e2 = cross(n, e1)
+    const n: V3 = [Math.sin(tiltX) * Math.cos(tiltZ), Math.cos(tiltX), Math.sin(tiltX) * Math.sin(tiltZ)];
+    const up: V3 = Math.abs(n[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0];
+    let e1: V3 = [up[1] * n[2] - up[2] * n[1], up[2] * n[0] - up[0] * n[2], up[0] * n[1] - up[1] * n[0]];
+    const l1 = Math.hypot(e1[0], e1[1], e1[2]) || 1; e1 = [e1[0] / l1, e1[1] / l1, e1[2] / l1];
+    const e2: V3 = [n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]];
+    // ring line (double)
+    for (const rr of [rad, rad + 0.008]) {
+      const segs = 56;
+      for (let i = 1; i <= segs; i++) {
+        const a0 = ((i - 1) / segs) * Math.PI * 2, a1 = (i / segs) * Math.PI * 2;
+        lb.add((e1[0] * Math.cos(a0) + e2[0] * Math.sin(a0)) * rr, (e1[1] * Math.cos(a0) + e2[1] * Math.sin(a0)) * rr, (e1[2] * Math.cos(a0) + e2[2] * Math.sin(a0)) * rr,
+          (e1[0] * Math.cos(a1) + e2[0] * Math.sin(a1)) * rr, (e1[1] * Math.cos(a1) + e2[1] * Math.sin(a1)) * rr, (e1[2] * Math.cos(a1) + e2[2] * Math.sin(a1)) * rr,
+          0.55, 0.15 + s * 0.08, t0);
+      }
+    }
+    // pods on this shell
+    const pods = Math.max(2, Math.round(podTotal / shells));
+    for (let j = 0; j < pods && made < podTotal; j++, made++) {
+      const trip = pool.length > 0 ? pool[made % pool.length] : undefined;
+      const t = trip ? trip.t0 : t0;
+      const km = trip && trip.km !== null ? trip.km : 6;
+      const a = (j / pods) * Math.PI * 2 + rng() * 0.25;
+      const p: V3 = [(e1[0] * Math.cos(a) + e2[0] * Math.sin(a)) * rad, (e1[1] * Math.cos(a) + e2[1] * Math.sin(a)) * rad, (e1[2] * Math.cos(a) + e2[2] * Math.sin(a)) * rad];
+      const size = 0.045 + 0.04 * Math.min(1, km / 18);
+      const petals = 4 + Math.floor(rng() * 4);
+      // pod rosette facing outward from shell centre
+      const out: V3 = p; const ol = Math.hypot(out[0], out[1], out[2]) || 1;
+      const pn: V3 = [out[0] / ol, out[1] / ol, out[2] / ol];
+      const accent = 0.3 + rng() * 0.55;
+      // seed pod = small original bloom() facing outward along the shell
+      bloom(lb, pb, p[0], p[1], p[2], pn, size * 1.1, petals, 2, 0.8, accent, t, rng() * TAU, 0.2, true);
+      // tether back toward the core
+      lb.add(0, 0, 0, p[0], p[1], p[2], 0.16, accent * 0.6, t);
+      pb.add(p[0], p[1], p[2], 0.85, accent, t);
+      // seeds trailing the pod
+      for (let k = 0; k < 2; k++) pb.add(p[0] + (rng() - 0.5) * 0.1, p[1] + (rng() - 0.5) * 0.1, p[2] + (rng() - 0.5) * 0.1, 0.4, rng(), t);
+      if (made < 20) hits.push({ key: made, t, a: p, tripIndex: trip ? trips.indexOf(trip) : undefined, text: trip?.city ?? undefined });
+    }
+  }
+  return {
+    points: pb.build(), lines: lb.build(),
+    bounds: { min: [-0.92, -0.72, -0.92], max: [0.92, 0.72, 0.92] },
+    camera: { azimuthDeg: 24, polarDeg: 44, distanceMul: 1.9 }, aggregate: false, hits,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Registry (metadata lives in artRegistry.ts; builders attach lazily) */
 /* ------------------------------------------------------------------ */
@@ -1049,6 +1518,13 @@ const BUILDERS: Record<string, Builder> = {
   ringcount: odometerType,
   herbarium: odoScroll,
   fieldlog: receipt.build as Builder,
+  /* Phase-1 register families (docs/2026-12-29-phase1-registers-design.md §3.1) */
+  luminousField: luminousField.build,
+  weatherDelta: particleOcean,
+  bloomChandelier,
+  glasshouseDome,
+  signalGarden,
+  seedOrbit,
 };
 
 function attach(list: readonly ArtMeta[]): ArtType[] {
@@ -1071,7 +1547,33 @@ export function artTypeAt(preset: PresetId, index: number): ArtType {
   const list = ART_TYPES[preset];
   return list[((Math.trunc(index) % list.length) + list.length) % list.length];
 }
+/** Designed move pairs per world (two of zoomThrough / displacementReveal / chromaticPunch). */
+const WORLD_FX_PAIR: Record<string, [number, number]> = {
+  ikedaTunnel: [1, 3], asciiVoid: [2, 3], vectorStorm: [1, 2], mycelialBloom: [2, 3],
+  deepField: [2, 1], terraIncognita: [2, 3], particleOcean: [1, 3], auroraFront: [1, 3],
+};
+/** Deterministic distinct pair from the three authored moves for legacy forms. */
+export function fxPairFor(id: string, seed: number): [number, number] {
+  let h = (Math.trunc(seed) >>> 0) ^ 0x9e3779b9;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193) >>> 0;
+  const a = 1 + (h % 3);
+  const b = 1 + ((a + (h >>> 4)) % 3);
+  return [a, b === a ? (a % 3) + 1 : b];
+}
+
 export function buildArtScene(preset: PresetId, artIndex: number, trips: Trip[], cutoff: number, seed: number): PresetScene {
   const art = artTypeAt(preset, artIndex);
-  return decorateScene(preset, art.id, art.build(trips, cutoff, seed), seed);
+  const scene = art.build(trips, cutoff, seed);
+  // Phase-1 register families carry their register/material from the registry metadata so the
+  // engine's post pass knows what to do; legacy forms stay register/material-free (no post).
+  if (!scene.register && art.register) scene.register = art.register;
+  if (!scene.material && art.material) scene.material = art.material;
+  const built = decorateScene(preset, art.id, scene, seed);
+  // Phase 1J: every mark-based art type gets whole-object de-clumping + crowd dimming. ROOTWORK and
+  // GRASSWAY already spread their hub anchors at the source, so skip the generic pass for them.
+  if (art.id === 'pollen' || art.id === 'bloomdates' || art.id === 'glasshouseDome') tileGroundScene(built, 9);
+  relaxSceneCrowding(built, art.id === 'rootwork' || art.id === 'grassway');
+  if (!built.fx) built.fx = built.world ? (WORLD_FX_PAIR[built.world.id] ?? fxPairFor(art.id, seed)) : fxPairFor(art.id, seed);
+  if (!built.motion) built.motion = motionFor(art.id, preset);
+  return built;
 }
