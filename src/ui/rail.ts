@@ -1,5 +1,5 @@
 /**
- * Piece controls. The footer rail (legend, six preset chips, live line, hide-interface and
+ * Piece controls. The footer rail (legend, two mode chips — Art and FIELD LOG — live line, hide-interface and
  * More) stays hidden by default so the artwork owns the screen. A small top-right dock holds
  * the two always-available controls: Sound and the interface/menu toggle. The sound toggle and
  * the rail both live here; actions.ts owns state, navigation and rendering.
@@ -43,7 +43,7 @@ export interface RailView {
   update(s: AppState, opts: RailOpts): void;
 }
 
-/** Footer rail + floating dock: legend, six chips, live line, hide UI, sound, interface toggle. */
+/** Footer rail + floating dock: legend, two mode chips (Art / FIELD LOG), live line, hide UI, sound, interface toggle. */
 export function createRail(app: HTMLElement, h: RailHandlers): RailView {
   const root = document.createElement('footer');
   root.id = 'rail';
@@ -202,14 +202,15 @@ export function createRail(app: HTMLElement, h: RailHandlers): RailView {
       }
       if (presetChanged) {
         for (const chip of chips) {
-          const active = chip.dataset.preset === s.presetId;
+          const active = chip.dataset.preset === 'receipt' ? s.presetId === 'receipt' : s.presetId !== 'receipt';
           chip.classList.toggle('is-active', active);
           chip.setAttribute('aria-pressed', active ? 'true' : 'false');
         }
       }
       for (const chip of chips) {
         const id = chip.dataset.preset as PresetId;
-        const off = !opts.available[id];
+        const artAvail = opts.available.roads || opts.available.city || opts.available.compass || opts.available.clock || opts.available.odo;
+        const off = id === 'roads' ? !artAvail : !opts.available[id];
         if (chip.disabled !== off) chip.disabled = off;
         if (off) {
           chip.title = COPY.unavailable[id];

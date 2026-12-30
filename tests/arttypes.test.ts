@@ -55,9 +55,11 @@ function checkFinite(scene: PresetScene, label: string): void {
 
 describe('art-type registry (arttypes.ts)', () => {
   it('gives every category at least five whole art forms (RECEIPT keeps its card)', () => {
+    // Phase 1 (docs/2026-12-29-phase1-registers-design.md) adds SIGNAL/GROWTH/PLACE families into
+    // the existing six views; the per-view ceiling rises from 10 to 14 to fit them.
     for (const id of ['roads', 'city', 'compass', 'clock', 'odo'] as PresetId[]) {
       expect(artTypeCount(id), id).toBeGreaterThanOrEqual(5);
-      expect(artTypeCount(id), id).toBeLessThanOrEqual(10);
+      expect(artTypeCount(id), id).toBeLessThanOrEqual(14);
     }
     expect(artTypeCount('receipt')).toBeGreaterThanOrEqual(1);
     expect(new Set(ART_TYPES.roads.map((t) => t.id)).size).toBe(ART_TYPES.roads.length);
@@ -77,8 +79,13 @@ describe('art-type registry (arttypes.ts)', () => {
         const b = buildArtScene(id, ai, fixture as Trip[], FULL, 1234);
         expect(sig(a), label).toBe(sig(b));
         checkFinite(a, label);
-        expect((a.points?.bright.length ?? 0) + (a.lines?.bright.length ?? 0) + (a.glyphs?.chars.length ?? 0) + (a.text?.lines.length ?? 0), label).toBeGreaterThan(0);
-        if (id !== 'receipt') expect(a.hits.length, label).toBeGreaterThan(0);
+        if (a.world) {
+          expect(a.material, label).toBe('world');
+          expect(a.world.params.speed, label).toBeGreaterThan(0);
+        } else {
+          expect((a.points?.bright.length ?? 0) + (a.lines?.bright.length ?? 0) + (a.glyphs?.chars.length ?? 0) + (a.text?.lines.length ?? 0), label).toBeGreaterThan(0);
+          if (id !== 'receipt') expect(a.hits.length, label).toBeGreaterThan(0);
+        }
         expect(a.camera.distanceMul).toBeGreaterThanOrEqual(1);
         // The registry camera used by presetCamera must match the builder's actual scene camera.
         expect(a.camera, `${label} camera metadata`).toEqual(ART_TYPES[id][ai].camera);
@@ -90,7 +97,8 @@ describe('art-type registry (arttypes.ts)', () => {
     for (const id of ['roads', 'city', 'compass', 'clock', 'odo'] as PresetId[]) {
       const sigs = new Set<string>();
       for (let ai = 0; ai < artTypeCount(id); ai++) {
-        sigs.add(sig(buildArtScene(id, ai, fixture as Trip[], FULL, 77)));
+        const sc = buildArtScene(id, ai, fixture as Trip[], FULL, 77);
+        sigs.add(sc.world ? `world:${sc.world.id}:${JSON.stringify(sc.world.params)}` : sig(sc));
       }
       expect(sigs.size, id).toBe(artTypeCount(id));
     }
@@ -101,7 +109,7 @@ describe('art-type registry (arttypes.ts)', () => {
     for (const id of ['roads', 'city', 'compass', 'clock', 'odo'] as PresetId[]) {
       const list = ART_TYPES[id];
       expect(list.length, id).toBeGreaterThanOrEqual(7);
-      expect(list.length, id).toBeLessThanOrEqual(10);
+      expect(list.length, id).toBeLessThanOrEqual(14);
       const typo = list.filter((a) => {
         const sc = a.build(fixture as Trip[], FULL, 5);
         return !!sc.glyphs && sc.glyphs.chars.length > 0;

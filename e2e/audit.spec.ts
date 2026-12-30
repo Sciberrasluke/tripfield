@@ -35,7 +35,7 @@ test.describe('mobile shell regressions', () => {
     const l = layout.left!, r = layout.range!;
     expect(l.right).toBeLessThanOrEqual(r.left - 4);
     expect(r.right).toBeLessThanOrEqual(390 - 8); // date range sits on the right, inside the safe padding
-    expect(layout.chips).toEqual(['01 ROOTS', '02 CANOPY', '03 HELIOTROPE', '04 BLOOMCLOCK', '05 RINGS', '06 FIELD LOG']);
+    expect(layout.chips).toEqual(['Art', 'FIELD LOG']);
 
     // Long botanical names must not collide with the centred date range.
     await page.click('#ui-toggle');
@@ -55,9 +55,9 @@ test.describe('mobile shell regressions', () => {
     });
     expect(chipsLayout.overflow).toBe(false);
     expect(chipsLayout.inside).toBe(true);
-    expect(chipsLayout.rows).toBe(2);
+    expect(chipsLayout.rows).toBe(1);
     expect(chipsLayout.controlsGap.every((g) => g >= 10)).toBe(true);
-    await page.click('[data-preset="compass"]');
+    await page.click('[data-preset="receipt"]');
     const after = await page.evaluate(() => {
       const r = (sel: string) => { const b = document.querySelector(sel)!.getBoundingClientRect(); return { left: b.left, right: b.right }; };
       return { left: r('#stripLeft'), range: r('#stripRange') };

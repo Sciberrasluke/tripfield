@@ -81,20 +81,20 @@ test('a single-trip export opens, explains itself, disables replay and still ren
   await loadPiece(page, 'one-trip.csv', csv([
     'KL,UberX,completed,2025-01-02T08:00:00Z,2025-01-02T08:05:00Z,3.1,101.6,2025-01-02T08:20:00Z,3.2,101.7,3.2,11.50,MYR',
   ]));
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ROOTS');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#notice-text')).toHaveText('Only 1 ride in this export. Some views will look sparse.');
   await expect(page.locator('#play')).toHaveCount(0);
   await expect(page.locator('#scrub')).toHaveCount(0);
   await expect(page.locator('#stripRange')).toHaveText('2025.01.02');
   await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);
-  for (const id of ['city', 'compass', 'clock', 'odo', 'receipt', 'roads']) {
+  for (const id of ['receipt', 'roads']) {
     await page.click(`[data-preset="${id}"]`);
     await expect(page.locator(`[data-preset="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
   }
   expect(errors).toEqual([]);
 });
 
-test('a coordinate-less export opens on CLOCK and disables map views with reasons', async ({ page }) => {
+test('a coordinate-less export stays in Art with FIELD LOG available and the notice explains the gaps', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -103,20 +103,19 @@ test('a coordinate-less export opens on CLOCK and disables map views with reason
     'KL,UberX,completed,2025-01-03T09:00:00Z,2025-01-03T09:05:00Z,,,2025-01-03T09:25:00Z,,,4.1,14.00,MYR',
     'KL,UberX,completed,2025-01-04T10:00:00Z,2025-01-04T10:05:00Z,,,2025-01-04T10:30:00Z,,,2.0,9.00,MYR',
   ]));
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // BLOOMCLOCK');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#notice-text')).toHaveText('No pickup coordinates. ROOTS, CANOPY and HELIOTROPE are off.');
-  for (const id of ['roads', 'city', 'compass']) await expect(page.locator(`[data-preset="${id}"]`)).toBeDisabled();
-  await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('title', 'Needs pickup and drop-off coordinates');
-  await expect(page.locator('[data-preset="clock"]')).toBeEnabled();
-  await expect(page.locator('[data-preset="odo"]')).toBeEnabled();
-  await page.click('[data-preset="odo"]');
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // RINGS');
+  await expect(page.locator('[data-preset="roads"]')).toBeEnabled();
+  await expect(page.locator('[data-preset="receipt"]')).toBeEnabled();
   await page.click('[data-preset="receipt"]');
   await expect(page.locator('[data-preset="receipt"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('[data-preset="roads"]');
+  await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   expect(errors).toEqual([]);
 });
 
-test('a pickup-only export opens on CANOPY; ROOTS stays off and the notice says why', async ({ page }) => {
+test('a pickup-only export stays in Art and the notice explains why some chapters are off', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -125,17 +124,14 @@ test('a pickup-only export opens on CANOPY; ROOTS stays off and the notice says 
     'KL,UberX,completed,2025-01-03T09:00:00Z,2025-01-03T09:05:00Z,3.15,101.65,2025-01-03T09:25:00Z,,,4.1,14.00,MYR',
     'KL,UberX,completed,2025-01-04T10:00:00Z,2025-01-04T10:05:00Z,3.2,101.7,2025-01-04T10:30:00Z,,,2.0,9.00,MYR',
   ]));
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // CANOPY');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#notice-text')).toHaveText('No complete pickup-to-drop-off routes. ROOTS and HELIOTROPE are off.');
-  await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('aria-label', /Needs pickup and drop-off coordinates/);
-  await expect(page.locator('[data-preset="roads"]')).toBeDisabled();
-  await expect(page.locator('[data-preset="compass"]')).toBeDisabled();
-  await expect(page.locator('[data-preset="city"]')).toBeEnabled();
-  await expect(page.locator('[data-preset="clock"]')).toBeEnabled();
+  await expect(page.locator('[data-preset="roads"]')).toBeEnabled();
+  await expect(page.locator('[data-preset="receipt"]')).toBeEnabled();
   expect(errors).toEqual([]);
 });
 
-test('an export without distances keeps ROOTS but turns off HELIOTROPE, BLOOMCLOCK and RINGS', async ({ page }) => {
+test('an export without distances keeps Art and notes the chapters that are off', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -144,14 +140,14 @@ test('an export without distances keeps ROOTS but turns off HELIOTROPE, BLOOMCLO
     'KL,UberX,completed,2025-01-03T09:00:00Z,2025-01-03T09:05:00Z,3.15,101.65,2025-01-03T09:25:00Z,3.3,101.8,,14.00,MYR',
     'KL,UberX,completed,2025-01-04T10:00:00Z,2025-01-04T10:05:00Z,3.2,101.7,2025-01-04T10:30:00Z,3.4,101.9,,9.00,MYR',
   ]));
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ROOTS');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#notice-text')).toHaveText('No distances. HELIOTROPE, BLOOMCLOCK and RINGS are off.');
-  for (const id of ['compass', 'clock', 'odo']) await expect(page.locator(`[data-preset="${id}"]`)).toBeDisabled();
-  await expect(page.locator('[data-preset="clock"]')).toHaveAttribute('title', 'Needs distance data');
   await expect(page.locator('[data-preset="roads"]')).toBeEnabled();
-  await expect(page.locator('[data-preset="city"]')).toBeEnabled();
+  await expect(page.locator('[data-preset="receipt"]')).toBeEnabled();
   await page.click('[data-preset="receipt"]');
   await expect(page.locator('[data-preset="receipt"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.click('[data-preset="roads"]');
+  await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
 

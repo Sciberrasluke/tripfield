@@ -89,9 +89,9 @@ test('edge arrows step to the next and previous artwork without opening the inte
   expect(await active()).toBe('roads');
 
   await page.click('#art-next');
-  await expect(page.locator('[data-preset="city"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // CANOPY');
-  expect(await active()).toBe('city');
+  await expect(page.locator('[data-preset="receipt"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // FIELD LOG');
+  expect(await active()).toBe('receipt');
   await expect(app).toHaveClass(/is-clean/);
   await expect(page.locator('#rail')).toHaveCSS('opacity', '0');
   await expect(page.locator('#ui-toggle')).toHaveAttribute('aria-label', 'Show interface');
@@ -100,7 +100,7 @@ test('edge arrows step to the next and previous artwork without opening the inte
   await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('aria-pressed', 'true');
   expect(await active()).toBe('roads');
 
-  // Previous from the first artwork wraps to the last one.
+  // Previous from the first mode wraps to the last one.
   await page.click('#art-prev');
   await expect(page.locator('[data-preset="receipt"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(app).toHaveClass(/is-clean/);

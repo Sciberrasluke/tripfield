@@ -19,7 +19,7 @@ test('randomly generated sample data opens a complete local piece with a sample 
   await expect(page.locator('#notice-text')).not.toContainText('Uber');
   await page.click('#ui-toggle');
   await expect(page.locator('#rail')).toHaveCSS('opacity', '1');
-  for (const id of ['roads', 'city', 'compass', 'clock', 'odo', 'receipt']) {
+  for (const id of ['receipt', 'roads']) {
     await expect(page.locator(`[data-preset="${id}"]`)).toBeEnabled();
     await page.click(`[data-preset="${id}"]`);
     await expect(page.locator('#legend')).not.toBeEmpty();

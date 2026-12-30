@@ -10,18 +10,21 @@ import type { PresetId } from '../render/types';
 
 type AudioEngineCtor = typeof import('./engine').AudioEngine;
 type AudioSchedule = typeof import('./schedule');
+type AudioComposed = typeof import('./score2');
 
 let EngineCtor: AudioEngineCtor | null = null;
 let scheduleMod: AudioSchedule | null = null;
+let composedMod: AudioComposed | null = null;
 let loading: Promise<void> | null = null;
 
 function loadAudioRuntime(): Promise<void> {
   if (EngineCtor && scheduleMod) return Promise.resolve();
   if (!loading) {
-    loading = Promise.all([import('./engine'), import('./schedule')])
-      .then(([engineMod, schedMod]) => {
+    loading = Promise.all([import('./engine'), import('./schedule'), import('./score2')])
+      .then(([engineMod, schedMod, composeMod]) => {
         EngineCtor = engineMod.AudioEngine;
         scheduleMod = schedMod;
+        composedMod = composeMod;
       })
       .catch((err) => { loading = null; throw err; });
   }
@@ -42,6 +45,16 @@ export function audioRuntimeReady(): boolean {
 export function buildReplayEvents(...args: Parameters<AudioSchedule['buildReplayEvents']>): AudioEvent[] {
   if (!scheduleMod) throw new Error('Audio runtime has not loaded');
   return scheduleMod.buildReplayEvents(...args);
+}
+
+/**
+ * Phase-1 composed score builder (docs/2026-12-29-phase1-registers-design.md §3.3): one act of
+ * the composed generative score (groove clock + moving harmony + melody contour + phrases).
+ * Only valid after the audio runtime loaded.
+ */
+export function buildComposedEvents(...args: Parameters<AudioComposed['buildComposedScore']>): AudioEvent[] {
+  if (!composedMod) throw new Error('Audio runtime has not loaded');
+  return composedMod.buildComposedScore(...args);
 }
 
 export class LazyAudioEngine {

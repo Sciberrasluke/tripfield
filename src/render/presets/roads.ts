@@ -3,6 +3,7 @@ import type { Hit, PresetDef, PresetScene, Vec3 } from '../types';
 import { LineBuilder, PointBuilder, regionMap, timeSpan } from './shared';
 import { bloom, leavesAlong, polyline, sporeCloud, stemPoints, TAU, vNorm } from '../flora';
 import { mulberry32 } from '../../util/seeded';
+import { hubCrowding, spreadEndpoints, type EndpointAnchor } from '../clusterLayout';
 import type { Trip } from '../../data/types';
 
 const LEGEND = 'each vine = one ride · flowers = drop-offs sized by distance and fare · roots = pickups';
@@ -66,13 +67,38 @@ export const roads: PresetDef = {
     const layers = trips.length <= 120 ? 2 : 1;
     const pollen = trips.length <= 500;
 
+    // Phase 1J: hub / corridor exports (many rides sharing a pickup or drop-off point) get their
+    // endpoints de-overlapped on a golden-angle disc per hub, so vines fan out from the stop and
+    // drop-off flowers read as a bed around it instead of one white pile.
+    const pickAnchors: Array<EndpointAnchor | null> = new Array(trips.length).fill(null);
+    const dropAnchors: Array<EndpointAnchor | null> = new Array(trips.length).fill(null);
+    for (let i = 0; i < trips.length; i += 1) {
+      const t = trips[i];
+      if (t.t0 > cutoff || !spatial(t)) continue;
+      const panel = regions.panels[regions.panelOf[i]] ?? regions.panels[0];
+      const [x0, z0] = panel.project(t.lat0 as number, t.lng0 as number);
+      const [x1, z1] = panel.project(t.lat1 as number, t.lng1 as number);
+      const scale = Math.min(panel.hw, panel.hh) / 0.92;
+      const base = {
+        panel: regions.panelOf[i] ?? 0, scale,
+        minX: panel.cx - panel.hw * 0.97, maxX: panel.cx + panel.hw * 0.97,
+        minZ: panel.cz - panel.hh * 0.97, maxZ: panel.cz + panel.hh * 0.97,
+      };
+      pickAnchors[i] = { ...base, x: x0, z: z0 };
+      dropAnchors[i] = { ...base, x: x1, z: z1 };
+    }
+    const pickSpread = spreadEndpoints(pickAnchors);
+    const dropSpread = spreadEndpoints(dropAnchors);
+
     for (let i = 0; i < trips.length; i += 1) {
       const t = trips[i];
       if (t.t0 > cutoff || !spatial(t)) continue;
       const detailed = i % stride === 0 || i === topIndex;
       const panel = regions.panels[regions.panelOf[i]] ?? regions.panels[0];
-      const [x0, z0] = panel.project(t.lat0 as number, t.lng0 as number);
-      const [x1, z1] = panel.project(t.lat1 as number, t.lng1 as number);
+      const [x0, z0] = pickSpread.pts[i] ?? panel.project(t.lat0 as number, t.lng0 as number);
+      const [x1, z1] = dropSpread.pts[i] ?? panel.project(t.lat1 as number, t.lng1 as number);
+      const pickCrowd = hubCrowding(pickSpread.counts[i]);
+      const dropCrowd = hubCrowding(dropSpread.counts[i]);
       const scale = Math.min(panel.hw, panel.hh) / 0.92;
       const u = span === 0 ? 0.5 : (t.t0 - tMin) / span;
       const rank = t.fareRank ?? 0;
@@ -82,13 +108,13 @@ export const roads: PresetDef = {
       const arch = (0.10 + 0.20 * kmNorm + 0.07 * rank) * (0.55 + 0.45 * scale);
       const sway = Math.max(0.035, Math.min(0.11, Math.hypot(x1 - x0, z1 - z0) * 0.16)) * (0.8 + 0.25 * rank);
       const densityB = Math.min(1, 1.55 / Math.sqrt(Math.max(1, trips.length / 22)));
-      const b = (0.34 + 0.38 * rank + 0.09 * kmNorm) * densityB;
+      const b = (0.34 + 0.38 * rank + 0.09 * kmNorm) * densityB * dropCrowd.bright;
       if (!detailed) {
         // Every ride still grows its own vine and hit; only leaf and flower detail is sampled in huge exports.
         const simple = stemPoints([x0, baseY, z0], [x1, baseY, z1], arch, sway, seed * 0.37 + i * 0.61, 4);
         polyline(lb, simple, b * 0.55, b * 0.4, accent * 0.45, t.t0);
-        pb.add(x0, baseY, z0, 0.5 + 0.2 * rank, accent, t.t0);
-        pb.add(x1, baseY, z1, 0.55 + 0.2 * rank, accent, t.t0);
+        pb.add(x0, baseY, z0, (0.5 + 0.2 * rank) * pickCrowd.bright, accent, t.t0);
+        pb.add(x1, baseY, z1, (0.55 + 0.2 * rank) * dropCrowd.bright, accent, t.t0);
         hits.push({ key: i, t: t.t0, a: [x0, baseY, z0], b: [x1, baseY, z1], tripIndex: i });
         if (baseY + arch > maxY) maxY = baseY + arch;
         continue;
@@ -98,22 +124,39 @@ export const roads: PresetDef = {
       leavesAlong(lb, stem, leafCount, (0.068 + 0.026 * kmNorm) * scale, b * 0.95, accent * 0.35, t.t0, seed + i, 0.24, 0.84);
 
       const rng = mulberry32((i + 1) * 2654435761 + seed);
-      for (let k = 0; k < 3; k++) {
+      const rootCount = pickSpread.counts[i] > 12 ? 1 : 3;
+      for (let k = 0; k < rootCount; k++) {
         const a = rng() * TAU;
         const rl = (0.025 + 0.028 * rng()) * scale;
         lb.add(x0, baseY, z0, x0 + Math.cos(a) * rl, baseY * 0.4, z0 + Math.sin(a) * rl, b * 0.34, 0, t.t0);
       }
-      pb.add(x0, baseY, z0, 0.68 + 0.25 * rank, accent, t.t0);
+      pb.add(x0, baseY, z0, (0.68 + 0.25 * rank) * pickCrowd.bright, accent, t.t0);
 
       const petalCount = 3 + Math.round(rank * 3);
-      const bloomR = (0.040 + 0.055 * kmNorm + 0.030 * rank) * scale;
+      const bloomR = (0.040 + 0.055 * kmNorm + 0.030 * rank) * scale * dropCrowd.size;
       const normal: Vec3 = vNorm([0.18 * Math.cos(i * 1.7), 1, 0.18 * Math.sin(i * 1.7)]);
-      bloom(lb, pb, x1, baseY, z1, normal, bloomR, petalCount, layers, 0.40 + 0.24 * rank, accent || (rank > 0.78 ? 0.35 : 0), t.t0, i * 0.9 + seed, 0.24, pollen);
+      bloom(lb, pb, x1, baseY, z1, normal, bloomR, petalCount, layers, (0.46 + 0.26 * rank), accent || (rank > 0.78 ? 0.35 : 0), t.t0, i * 0.9 + seed, 0.24, pollen);
       if (baseY + arch > maxY) maxY = baseY + arch;
 
       hits.push({ key: i, t: t.t0, a: [x0, baseY, z0], b: [x1, baseY, z1], tripIndex: i });
     }
 
+    // Phase 1K: small ground sprigs (stem + leaves + bud) fill the soil between routes so the
+    // field never reads as empty ground around sparse or hub-clustered data.
+    const sprigRng = mulberry32((seed ^ 0x5b1f9) >>> 0);
+    regions.panels.forEach((panel) => {
+      const want = 22;
+      for (let k = 0; k < want; k++) {
+        const x = panel.cx + (sprigRng() * 2 - 1) * panel.hw * 0.93;
+        const z = panel.cz + (sprigRng() * 2 - 1) * panel.hh * 0.93;
+        const h = 0.10 + 0.2 * sprigRng();
+        const tip: Vec3 = [x + (sprigRng() - 0.5) * 0.12, 0.02 + h, z + (sprigRng() - 0.5) * 0.12];
+        const st = stemPoints([x, 0.015, z], tip, h * 0.14, 0.04, k + seed, 4);
+        polyline(lb, st, 0.18 + 0.1 * sprigRng(), 0.13, 0.04, -8.64e15);
+        leavesAlong(lb, st, 2, 0.032 + 0.02 * sprigRng(), 0.2, 0.06, -8.64e15, k + seed, 0.24, 0.76);
+        bloom(lb, pb, tip[0], tip[1], tip[2], vNorm([0.1 * Math.cos(k), 1, 0.1 * Math.sin(k)]), 0.024 + 0.02 * sprigRng(), 5, 1, 0.34 + 0.14 * sprigRng(), 0.12, -8.64e15, k * 0.8 + seed, 0.2, false);
+      }
+    });
     sporeCloud(pb, 0, 0.18, 0, 0.92, 0.4, 0.92, Math.min(90, 18 + trips.length), 0.22, 0.2, -8.64e15, mulberry32(seed ^ 0x51ed));
 
     return {

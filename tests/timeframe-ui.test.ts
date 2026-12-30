@@ -112,7 +112,7 @@ describe('timeframe insight', () => {
   it('prefixes the active view label and storyInsight for the active trips', () => {
     const state = stateFor('6m');
     expect(timeframeInsight(state)).toBe(`${CHIP_NAMES.roads} · ${storyInsight('roads', state.trips)}`);
-    expect(timeframeInsight(state)).toContain('ROOTS · ');
+    expect(timeframeInsight(state)).toContain('ART · ');
     expect(timeframeInsight(state)).toContain('25.0 KM');
   });
 
@@ -128,7 +128,7 @@ describe('timeframe insight', () => {
   it('updates with the filtered subset rather than the full export', () => {
     const all = fixture();
     const six = { ...stateFor('6m', all), presetId: 'roads' as const };
-    expect(timeframeInsight(six)).toBe(`ROOTS · ${storyInsight('roads', selectTimeframe(all, '6m') as Trip[])}`);
+    expect(timeframeInsight(six)).toBe(`ART · ${storyInsight('roads', selectTimeframe(all, '6m') as Trip[])}`);
   });
 });
 
@@ -147,7 +147,7 @@ describe('More sheet timeframe markup', () => {
     expect(html).not.toContain(`<section class="sheet-section" aria-label="${COPY.timeframe.label}">`);
     expect(html).toContain('id="timeframe-summary" role="status" aria-live="polite"');
     expect(html).toContain('4 rides · 2023.01 – 2024.08');
-    expect(html).toContain(`ROOTS · ${storyInsight('roads', stateFor('all').trips)}`);
+    expect(html).toContain(`ART · ${storyInsight('roads', stateFor('all').trips)}`);
     expect(html).not.toContain('\u2014');
   });
 

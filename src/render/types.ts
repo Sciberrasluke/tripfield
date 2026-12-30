@@ -4,6 +4,7 @@
  * not import three/DOM. Change a view's art in its preset file (docs/ART_GUIDE.md §B).
  */
 import type { Trip } from '../data/types';
+import type { WorldId, WorldParams } from './worlds/types';
 
 export type PresetId = 'roads' | 'city' | 'compass' | 'clock' | 'odo' | 'receipt';
 export type Vec3 = [number, number, number];
@@ -43,6 +44,11 @@ export interface GlyphBucket {
   times: Float32Array;
 }
 
+/** The stratum a form sits in (docs/2026-12-29-phase1-registers-design.md §2). */
+export type RegisterId = 'signal' | 'growth' | 'place';
+/** Post-render treatment a form opts into; 'default' keeps the classic no-post look. */
+export type SceneMaterial = 'default' | 'bloom' | 'volume' | 'field' | 'line' | 'macro' | 'world' | 'classic';
+
 export interface PresetScene {
   points?: PointBucket;
   lines?: LineBucket;
@@ -53,6 +59,15 @@ export interface PresetScene {
   camera: { azimuthDeg: number; polarDeg: number; distanceMul: number };
   aggregate: boolean;                         // true → caller rebuilds on cutoff; engine ignores uReveal
   hits: Hit[];
+  /** Optional Phase-1 register/post hint. Absent = legacy GROWTH/default (no post) look. */
+  register?: RegisterId;
+  material?: SceneMaterial;
+  /** Phase 1B: full-screen procedural shader world (replaces the marks layer when present). */
+  world?: { id: WorldId; params: WorldParams };
+  /** Phase 1D: the two authored event moves this art type alternates between. */
+  fx?: [number, number];
+  /** Phase 1I: per-art-type whole-object motion profile (anchored spin/grow vs free sway). */
+  motion?: { spin: number; grow: number; drift: number; bob: number };
 }
 
 export interface Readout { date: string; time: string; km: string; minutes: string; fare: string; product: string; }

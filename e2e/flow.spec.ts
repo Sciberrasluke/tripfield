@@ -1,7 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 
-const CHIP_NAMES: Record<string, string> = { roads: 'ROOTS', city: 'CANOPY', compass: 'HELIOTROPE', clock: 'BLOOMCLOCK', odo: 'RINGS', receipt: 'FIELD LOG' };
-
 async function openUi(page: Page): Promise<void> {
   await expect(page.locator('#art-dock')).toBeVisible();
   await page.click('#ui-toggle');
@@ -37,7 +35,7 @@ test('boot shows the waiting strip and the onboarding sheet opens from #howto; B
   await expect(page.locator('#sheet')).not.toBeVisible();
 });
 
-test('uploading plays itself: live movement label, moving artwork, no play/scrub controls, six chips, More closes with Back', async ({ page }) => {
+test('uploading plays itself: live movement label, moving artwork, no play/scrub controls, Art and FIELD LOG chips, More closes with Back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -45,7 +43,7 @@ test('uploading plays itself: live movement label, moving artwork, no play/scrub
   await uploadFixture(page);
 
   await expect(page.locator('#legend')).not.toBeEmpty();
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ROOTS');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#strip')).not.toContainText('LOCAL');
   await expect(page.locator('#stripRange')).toHaveText(/^\d{4}\.\d{2}\.\d{2} – \d{4}\.\d{2}\.\d{2}$/);
   await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('aria-pressed', 'true');
@@ -60,10 +58,11 @@ test('uploading plays itself: live movement label, moving artwork, no play/scrub
   expect(Buffer.compare(frame0, await page.locator('#piece').screenshot())).not.toBe(0);
   await page.click('#notice-close').catch(() => {});
 
-  for (const id of ['city', 'compass', 'clock', 'odo', 'receipt', 'roads']) {
+  await expect(page.locator('.chip')).toHaveCount(2);
+  await expect(page.locator('.chip')).toHaveText(['Art', 'FIELD LOG']);
+  for (const id of ['receipt', 'roads']) {
     await page.click(`[data-preset="${id}"]`);
     await expect(page.locator('#legend')).not.toBeEmpty();
-    await expect(page.locator('#strip')).toContainText(CHIP_NAMES[id]);
     await expect(page.locator(`[data-preset="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.chip.is-active')).toHaveCount(1);
     await expect(page.locator('#cycle-label')).toHaveText(/^[A-Z][A-Z ]+ · [A-Z]+$/);
@@ -109,7 +108,7 @@ test('a direct lifetime trips CSV is accepted without a zip', async ({ page }) =
   await expect(page.locator('#piece')).toHaveClass(/is-on/);
   await openUi(page);
   await expect(page.locator('#legend')).not.toBeEmpty();
-  await expect(page.locator('#strip')).toContainText('ROOTS');
+  await expect(page.locator('#strip')).toContainText('ART');
 });
 
 test('320px wide keeps every element on screen with no horizontal overflow', async ({ page }) => {
@@ -120,7 +119,7 @@ test('320px wide keeps every element on screen with no horizontal overflow', asy
   await expect(page.locator('#piece')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const chips = page.locator('.chip');
-  await expect(chips).toHaveCount(6);
+  await expect(chips).toHaveCount(2);
   // Wait for the 420 ms rail-reveal transform to settle before measuring boxes: mid-transition
   // compositing gives 44 - 1/32768 px and a false sub-pixel failure.
   await expect(page.locator('#rail')).toHaveClass(/is-up/);
@@ -128,7 +127,7 @@ test('320px wide keeps every element on screen with no horizontal overflow', asy
     () => page.locator('#chips').evaluate((el) => getComputedStyle(el).transform),
     { timeout: 3000 },
   ).toBe('matrix(1, 0, 0, 1, 0, 0)');
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 2; i++) {
     const r = await chips.nth(i).boundingBox();
     expect(r, `chip ${i} box`).not.toBeNull();
     if (r) {
@@ -159,7 +158,7 @@ test('a coordinate-less export starts on CLOCK and autoplays its reveal', async 
   const first = await page.locator('#piece').screenshot();
   await page.waitForTimeout(1200);
   expect(Buffer.compare(first, await page.locator('#piece').screenshot())).not.toBe(0);
-  await expect(page.locator('[data-preset="roads"]')).toBeDisabled();
-  await expect(page.locator('[data-preset="city"]')).toBeDisabled();
-  await expect(page.locator('[data-preset="compass"]')).toBeDisabled();
+  await expect(page.locator('.chip')).toHaveCount(2);
+  await expect(page.locator('[data-preset="roads"]')).not.toBeDisabled();
+  await expect(page.locator('[data-preset="receipt"]')).not.toBeDisabled();
 });

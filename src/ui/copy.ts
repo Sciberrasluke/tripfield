@@ -112,12 +112,8 @@ export const COPY = {
   },
   strip: { prefix: 'TRIPFIELD //' },
   chips: [
-    { id: 'roads', label: '01 ROOTS' },
-    { id: 'city', label: '02 CANOPY' },
-    { id: 'compass', label: '03 HELIOTROPE' },
-    { id: 'clock', label: '04 BLOOMCLOCK' },
-    { id: 'odo', label: '05 RINGS' },
-    { id: 'receipt', label: '06 FIELD LOG' },
+    { id: 'roads', label: 'Art' },
+    { id: 'receipt', label: 'FIELD LOG' },
   ],
   controls: {
     soundOff: 'SOUND OFF',
@@ -276,5 +272,5 @@ export const COPY = {
 } as const;
 
 export const CHIP_NAMES: Record<string, string> = {
-  roads: 'ROOTS', city: 'CANOPY', compass: 'HELIOTROPE', clock: 'BLOOMCLOCK', odo: 'RINGS', receipt: 'FIELD LOG',
+  roads: 'ART', city: 'CANOPY', compass: 'HELIOTROPE', clock: 'BLOOMCLOCK', odo: 'RINGS', receipt: 'FIELD LOG',
 };

@@ -31,9 +31,11 @@ export function makePointMaterial(): ShaderMaterial {
       uAudio: { value: 0 }, uBass: { value: 0 }, uHigh: { value: 0 }, uBeat: { value: 0 }, uTime: { value: 0 },
       uGlyph: { value: 0 }, uStyle: { value: 0 }, uWaveAmp: { value: 0.16 }, uWaveSpeed: { value: 1.15 }, uPhase: { value: 0 },
       uTex: { value: 0 }, uFade: { value: 1 }, uFadeOn: { value: 0 }, uBuild: { value: 1 }, uCamDist: { value: 1 }, uRange: { value: 1 },
+      uSpin: { value: 0 }, uGrow: { value: 0 }, uDrift: { value: 0 }, uBob: { value: 0 },
     },
     vertexShader: `
-      attribute float aBright; attribute float aAccent; attribute float aTime; attribute float aOrder;
+      attribute float aBright; attribute float aAccent; attribute float aTime; attribute float aOrder; attribute vec3 aPivot;
+      uniform float uSpin; uniform float uGrow; uniform float uDrift; uniform float uBob;
       uniform float uCutoff; uniform float uReveal; uniform float uScale;
       uniform float uAudio; uniform float uBass; uniform float uHigh; uniform float uBeat; uniform float uTime; uniform float uGlyph;
       uniform float uWaveAmp; uniform float uWaveSpeed; uniform float uPhase; uniform float uBuild;
@@ -43,17 +45,36 @@ export function makePointMaterial(): ShaderMaterial {
         float on = mix(1.0, step(aTime, uCutoff), uReveal);
         float bArg = uBuild * 1.015 - aOrder;
         float appear = smoothstep(0.0, 0.015, bArg);
-        float wave = (1.0 - uWaveAmp) + uWaveAmp * sin(uTime * uWaveSpeed + uPhase + position.x * 6.0 + position.z * 4.5 + position.y * 3.0);
-        vB = aBright * on * appear * (1.0 + 0.35 * (1.0 - appear)) * wave * (1.0 + 0.38 * uAudio + 0.42 * uBass + 0.22 * uHigh + 0.68 * uBeat); vA = aAccent;
-        vWpos = position;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        // Phase 1I per-art-type whole-object motion: grouped by aTime, pivoted on the object
+        // centre (aPivot). Anchored forms (uDrift/uBob = 0) only spin/grow on the spot.
+        float sd = fract(sin(aTime * 0.000017) * 43758.5453);
+        float lifeT = fract(uTime * (0.026 + 0.012 * sd) + sd * 5.3);
+        float life = smoothstep(0.0, 0.16, lifeT) * smoothstep(1.0, 0.80, lifeT);
+        vec3 p = position;
+        float relSpin = sin(uTime * (0.35 + 0.22 * sd) + sd * 6.2831) * uSpin;
+        if (abs(relSpin) > 0.00001) {
+          vec3 loc = p - aPivot;
+          float cs = cos(relSpin), sn = sin(relSpin);
+          loc.xz = mat2(cs, -sn, sn, cs) * loc.xz;
+          p = aPivot + loc;
+        }
+        float growPulse = 1.0 + uGrow * (0.55 * smoothstep(0.0, 0.4, lifeT) - 0.45 * smoothstep(0.72, 1.0, lifeT) + 0.12 * sin(uTime * 0.4 + sd * 11.0));
+        p = aPivot + (p - aPivot) * growPulse;
+        p.x += uDrift * sin(uTime * (0.35 + 0.20 * sd) + sd * 9.0);
+        p.z += uDrift * cos(uTime * (0.30 + 0.22 * sd) + sd * 7.0);
+        p.y += uBob * sin(uTime * (0.40 + 0.30 * sd) + sd * 17.0);
+        float lifeVis = 0.55 + 0.45 * life;
+        float wave = (1.0 - uWaveAmp) + uWaveAmp * sin(uTime * uWaveSpeed + uPhase + p.x * 6.0 + p.z * 4.5 + p.y * 3.0);
+        vB = aBright * on * appear * lifeVis * (1.0 + 0.35 * (1.0 - appear)) * wave * (1.0 + 0.38 * uAudio + 0.42 * uBass + 0.22 * uHigh + 0.68 * uBeat); vA = aAccent;
+        vWpos = p;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vDepth = -mv.z;
         float glyph = uGlyph > 0.5 && uGlyph < 1.5 ? 1.16 : (uGlyph > 1.5 && uGlyph < 2.5 ? 1.05 : (uGlyph > 2.5 ? 0.96 : 1.0));
-        gl_PointSize = uScale * glyph * (5.0 + 9.0 * aAccent) * (0.25 + aBright) * (0.3 + 0.7 * appear) * (1.0 + 0.55 * uAudio + 0.55 * uBass + 0.25 * uHigh + 0.7 * uBeat);
+        gl_PointSize = uScale * glyph * (5.0 + 9.0 * aAccent) * (0.25 + aBright) * (0.3 + 0.7 * appear) * (0.4 + 0.6 * life) * (1.0 + 0.55 * uAudio + 0.55 * uBass + 0.25 * uHigh + 0.7 * uBeat);
         gl_Position = projectionMatrix * mv;
         float depth = 0.0;
-        if (uDepthMode > 1.5) depth = clamp(position.y / 0.53, -1.0, 1.0);
-        else if (uDepthMode > 0.5) depth = clamp(position.y / 0.12, -1.0, 1.0);
+        if (uDepthMode > 1.5) depth = clamp(p.y / 0.53, -1.0, 1.0);
+        else if (uDepthMode > 0.5) depth = clamp(p.y / 0.12, -1.0, 1.0);
         gl_Position.xy += vec2(2.0 * uShift.x / uResolution.x, -2.0 * uShift.y / uResolution.y) * gl_Position.w * depth;
       }`,
     fragmentShader: `
@@ -113,9 +134,11 @@ export function makeLineMaterial(): ShaderMaterial {
       uAudio: { value: 0 }, uBass: { value: 0 }, uHigh: { value: 0 }, uBeat: { value: 0 }, uTime: { value: 0 },
       uStyle: { value: 0 }, uWaveAmp: { value: 0.16 }, uWaveSpeed: { value: 1.15 }, uPhase: { value: 0 },
       uTex: { value: 0 }, uFade: { value: 1 }, uFadeOn: { value: 0 }, uBuild: { value: 1 }, uCamDist: { value: 1 }, uRange: { value: 1 },
+      uSpin: { value: 0 }, uGrow: { value: 0 }, uDrift: { value: 0 }, uBob: { value: 0 },
     },
     vertexShader: `
-      attribute float aBright; attribute float aAccent; attribute float aTime; attribute float aOrder; attribute float aU; attribute vec3 aStart;
+      attribute float aBright; attribute float aAccent; attribute float aTime; attribute float aOrder; attribute float aU; attribute vec3 aStart; attribute vec3 aPivot;
+      uniform float uSpin; uniform float uGrow; uniform float uDrift; uniform float uBob;
       uniform float uCutoff; uniform float uReveal;
       uniform vec2 uShift; uniform vec2 uResolution; uniform float uDepthMode;
       uniform float uAudio; uniform float uBass; uniform float uHigh; uniform float uBeat; uniform float uTime; uniform float uStyle;
@@ -127,9 +150,26 @@ export function makeLineMaterial(): ShaderMaterial {
         // order, so stems, leaves and flowers literally plot themselves line by line.
         float grow = clamp((uBuild * 1.015 - aOrder) / 0.015, 0.0, 1.0);
         float appear = smoothstep(0.0, 0.22, grow);
+        // Phase 1I per-art-type whole-object motion, pivoted per object (aPivot) and grouped by ride.
+        float sd = fract(sin(aTime * 0.000017) * 43758.5453);
+        float lifeT = fract(uTime * (0.026 + 0.012 * sd) + sd * 5.3);
+        float life = smoothstep(0.0, 0.16, lifeT) * smoothstep(1.0, 0.80, lifeT);
         vec3 pos = aU > 0.5 ? mix(aStart, position, grow) : position;
+        float relSpin = sin(uTime * (0.33 + 0.22 * sd) + sd * 6.2831) * uSpin;
+        if (abs(relSpin) > 0.00001) {
+          vec3 loc = pos - aPivot;
+          float cs = cos(relSpin), sn = sin(relSpin);
+          loc.xz = mat2(cs, -sn, sn, cs) * loc.xz;
+          pos = aPivot + loc;
+        }
+        float growPulse = 1.0 + uGrow * (0.55 * smoothstep(0.0, 0.4, lifeT) - 0.45 * smoothstep(0.72, 1.0, lifeT) + 0.12 * sin(uTime * 0.4 + sd * 11.0));
+        pos = aPivot + (pos - aPivot) * growPulse;
+        pos.x += uDrift * sin(uTime * (0.35 + 0.20 * sd) + sd * 9.0);
+        pos.z += uDrift * cos(uTime * (0.30 + 0.22 * sd) + sd * 7.0);
+        pos.y += uBob * sin(uTime * (0.40 + 0.30 * sd) + sd * 17.0);
+        float lifeVis = 0.55 + 0.45 * life;
         float wave = (1.0 - uWaveAmp) + uWaveAmp * sin(uTime * uWaveSpeed + uPhase + pos.x * 5.0 + pos.z * 4.0 + pos.y * 4.0 + uStyle * 1.9);
-        vB = aBright * on * appear * (1.0 + 0.35 * (1.0 - grow)) * wave * (1.0 + 0.38 * uAudio + 0.42 * uBass + 0.22 * uHigh + 0.68 * uBeat); vA = aAccent;
+        vB = aBright * on * appear * lifeVis * (1.0 + 0.35 * (1.0 - grow)) * wave * (1.0 + 0.38 * uAudio + 0.42 * uBass + 0.22 * uHigh + 0.68 * uBeat); vA = aAccent;
         vWpos = pos;
         vec4 mvL = modelViewMatrix * vec4(pos, 1.0);
         vDepth = -mvL.z;
@@ -208,10 +248,12 @@ export function makeGlyphMaterial(atlas: Texture): ShaderMaterial {
       uAudio: { value: 0 }, uBass: { value: 0 }, uHigh: { value: 0 }, uBeat: { value: 0 }, uTime: { value: 0 },
       uWaveAmp: { value: 0.16 }, uWaveSpeed: { value: 1.15 }, uPhase: { value: 0 },
       uTex: { value: 0 }, uFade: { value: 1 }, uFadeOn: { value: 0 }, uAtlas: { value: atlas }, uBuild: { value: 1 }, uCamDist: { value: 1 }, uRange: { value: 1 },
+      uSpin: { value: 0 }, uGrow: { value: 0 }, uDrift: { value: 0 }, uBob: { value: 0 },
     },
     vertexShader: `
       attribute vec2 aCorner; attribute float aSize; attribute float aChar; attribute float aAlt; attribute float aOrder;
-      attribute float aBright; attribute float aAccent; attribute float aTime;
+      attribute float aBright; attribute float aAccent; attribute float aTime; attribute vec3 aPivot;
+      uniform float uSpin; uniform float uGrow; uniform float uDrift; uniform float uBob;
       uniform float uCutoff; uniform float uReveal;
       uniform float uAudio; uniform float uBass; uniform float uHigh; uniform float uBeat;
       uniform float uTime; uniform float uWaveAmp; uniform float uWaveSpeed; uniform float uPhase; uniform float uBuild;
@@ -222,18 +264,36 @@ export function makeGlyphMaterial(atlas: Texture): ShaderMaterial {
         float on = mix(1.0, step(aTime, uCutoff), uReveal);
         float appear = smoothstep(0.0, 0.02, uBuild * 1.02 - aOrder);
         vOn = on;
-        float wave = (1.0 - uWaveAmp) + uWaveAmp * sin(uTime * uWaveSpeed + uPhase + position.x * 5.0 + position.z * 4.0 + position.y * 3.5);
-        vB = aBright * 0.54 * appear * (1.0 + 0.3 * (1.0 - appear)) * wave * (1.0 + 0.35 * uAudio + 0.4 * uBass + 0.2 * uHigh + 0.55 * uBeat);
-        vA = aAccent; vWpos = position; vUv = aCorner * 0.5 + 0.5; vChar = aChar; vAlt = aAlt;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        // Phase 1I per-art-type whole-object motion for glyphs (pivot per object).
+        float sd = fract(sin(aTime * 0.000017) * 43758.5453);
+        float lifeT = fract(uTime * (0.026 + 0.012 * sd) + sd * 5.3);
+        float life = smoothstep(0.0, 0.16, lifeT) * smoothstep(1.0, 0.80, lifeT);
+        vec3 gp = position;
+        float relSpin = sin(uTime * (0.33 + 0.22 * sd) + sd * 6.2831) * uSpin;
+        if (abs(relSpin) > 0.00001) {
+          vec3 loc = gp - aPivot;
+          float cs = cos(relSpin), sn = sin(relSpin);
+          loc.xz = mat2(cs, -sn, sn, cs) * loc.xz;
+          gp = aPivot + loc;
+        }
+        float growPulse = 1.0 + uGrow * (0.55 * smoothstep(0.0, 0.4, lifeT) - 0.45 * smoothstep(0.72, 1.0, lifeT) + 0.12 * sin(uTime * 0.4 + sd * 11.0));
+        gp = aPivot + (gp - aPivot) * growPulse;
+        gp.x += uDrift * sin(uTime * (0.35 + 0.20 * sd) + sd * 9.0);
+        gp.z += uDrift * cos(uTime * (0.30 + 0.22 * sd) + sd * 7.0);
+        gp.y += uBob * sin(uTime * (0.40 + 0.30 * sd) + sd * 17.0);
+        float lifeVis = 0.55 + 0.45 * life;
+        float wave = (1.0 - uWaveAmp) + uWaveAmp * sin(uTime * uWaveSpeed + uPhase + gp.x * 5.0 + gp.z * 4.0 + gp.y * 3.5);
+        vB = aBright * 0.54 * appear * lifeVis * (1.0 + 0.3 * (1.0 - appear)) * wave * (1.0 + 0.35 * uAudio + 0.4 * uBass + 0.2 * uHigh + 0.55 * uBeat);
+        vA = aAccent; vWpos = gp; vUv = aCorner * 0.5 + 0.5; vChar = aChar; vAlt = aAlt;
+        vec4 mv = modelViewMatrix * vec4(gp, 1.0);
         // Expansion: glyphs grow with bass/beats in world space, scaled per glyph; they type in during the build.
-        float sc = aSize * 0.5 * (0.35 + 0.65 * appear) * (1.0 + 0.14 * uAudio + 0.2 * uBass + 0.08 * uHigh + 0.32 * uBeat);
+        float sc = aSize * 0.5 * (0.35 + 0.65 * appear) * (0.45 + 0.55 * life) * (1.0 + 0.14 * uAudio + 0.2 * uBass + 0.08 * uHigh + 0.32 * uBeat);
         mv.xy += aCorner * sc;
         vDepth = -mv.z;
         gl_Position = projectionMatrix * mv;
         float depth = 0.0;
-        if (uDepthMode > 1.5) depth = clamp(position.y / 0.53, -1.0, 1.0);
-        else if (uDepthMode > 0.5) depth = clamp(position.y / 0.12, -1.0, 1.0);
+        if (uDepthMode > 1.5) depth = clamp(gp.y / 0.53, -1.0, 1.0);
+        else if (uDepthMode > 0.5) depth = clamp(gp.y / 0.12, -1.0, 1.0);
         gl_Position.xy += vec2(2.0 * uShift.x / uResolution.x, -2.0 * uShift.y / uResolution.y) * gl_Position.w * depth;
       }`,
     fragmentShader: `

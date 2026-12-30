@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.47.0 (30 December 2026)
+
+Phase 1 art direction: the public piece now plays one unified Art reel instead of five separate view chapters.
+
+- The footer rail offers only **Art** and **FIELD LOG**, redesigned as a two-mode switch; the old ROOTS/CANOPY/HELIOTROPE/BLOOMCLOCK/RINGS choices are gone from the UI while chapters, art-type pools and assignment rules remain in the backend.
+- Art merges every assigned work from the five chapters (3 forms x 3 styles each) into one shuffled, continuously playing reel with chapter-specific geometry, palette, label and audio per act; FIELD LOG remains its own receipt chapter.
+- New floral sci-fi art direction: whole-object pivot motion profiles per art type, shared hub/corridor de-clumping rules, stronger ROOTWORK/GRASSWAY volume, multi-bouquet ROAD BOUQUET with reframed camera, data-varied BLOOM CORRIDOR with drifting pollen and bloom-language leaf petals, 9-tile ground-grid scenes for POLLEN / BLOOMDATES / GLASSHOUSE, and zoom-out limits.
+- The developer menu is not part of the public build or repository release; `?dev=1` no longer loads any dev UI or chunk.
+
 All notable changes to TRIPFIELD. The project uses semantic-style versions; the public repository starts from the v2.43.x line. Earlier development was kept in a private working log.
 
 ## v2.46.3 (29 December 2026)

@@ -22,7 +22,7 @@ test('trip data stays local through upload, sound, timeframe and view switching 
   await expect(page.locator('#rail')).toHaveCSS('opacity', '1');
   await page.click('#sound');
   await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true');
-  await page.click('[data-preset="city"]');
+  await page.click('[data-preset="receipt"]');
   await page.waitForTimeout(1200);
   await page.click('#more');
   await expect(page.locator('#sheet')).toBeVisible();

@@ -9,6 +9,7 @@ import { LineBuilder, PointBuilder, regionMap, timeSpan, type RegionPanel } from
 import { bloom, grassBlade, leavesAlong, polyline, seedHead, stemPoints, TAU, vNorm } from './flora';
 import { GlyphBuilder } from './glyphs';
 import { mulberry32 } from '../util/seeded';
+import { hubCrowding, spreadEndpoints, type EndpointAnchor } from './clusterLayout';
 
 const DATUM = -8.64e15;
 
@@ -70,7 +71,7 @@ export function grassway(trips: Trip[], cutoff: number, seed: number): PresetSce
   const hits: Hit[] = [];
   const { tMin } = timeSpan(trips);
   const datum = Number.isFinite(tMin) ? tMin : DATUM;
-  const { regions, pt } = projectTrips(trips);
+  const { regions, pt, panel } = projectTrips(trips);
   drawPanelFrame(lb, regions.panels, datum);
 
   const rng = mulberry32((seed ^ 0x9a55a11) >>> 0);
@@ -78,43 +79,76 @@ export function grassway(trips: Trip[], cutoff: number, seed: number): PresetSce
   const bladesPerPanel = Math.max(60, Math.floor(260 / panelCount));
   for (let pi = 0; pi < regions.panels.length; pi++) {
     const p = regions.panels[pi];
-    for (let k = 0; k < bladesPerPanel; k++) {
-      const x = p.cx + (rng() * 2 - 1) * p.hw * 0.94;
-      const z = p.cz + (rng() * 2 - 1) * p.hh * 0.94;
-      const h = 0.10 + rng() * 0.30;
-      const lean = 0.03 + rng() * 0.16;
-      const ang = rng() * TAU;
-      const b = 0.22 + rng() * 0.3;
-      grassBlade(lb, x, z, h, lean, ang, b, 0.05 + rng() * 0.12, datum, 0.018);
+    // Phase 1J: stratify the meadow on a jittered grid so blades cover the panel evenly instead of
+    // random clumps and bald patches; height/lean/brightness still vary per blade.
+    const aspect = Math.max(0.2, p.hw / Math.max(0.05, p.hh));
+    const cols = Math.max(1, Math.round(Math.sqrt(bladesPerPanel * aspect)));
+    const rows = Math.max(1, Math.ceil(bladesPerPanel / cols));
+    const cw = (p.hw * 1.88) / cols, ch = (p.hh * 1.88) / rows;
+    let placed = 0;
+    for (let row = 0; row < rows && placed < bladesPerPanel; row++) {
+      for (let col = 0; col < cols && placed < bladesPerPanel; col++) {
+        const jx = (rng() * 2 - 1) * 0.42, jz = (rng() * 2 - 1) * 0.42;
+        const x = p.cx - p.hw * 0.94 + (col + 0.5 + jx) * cw;
+        const z = p.cz - p.hh * 0.94 + (row + 0.5 + jz) * ch;
+        const h = 0.10 + rng() * 0.30;
+        const lean = 0.03 + rng() * 0.16;
+        const ang = rng() * TAU;
+        const b = 0.22 + rng() * 0.3;
+        grassBlade(lb, x, z, h, lean, ang, b, 0.05 + rng() * 0.12, -1000 - pi * 10000 - placed, 0.018);
+        placed++;
+      }
     }
   }
 
   const idxs = includedTrips(trips, cutoff, spatial).sort((a, b) => trips[a].t0 - trips[b].t0);
+  // Phase 1J: de-overlap hub endpoints (home/office commuter data) so pressed paths fan out and
+  // drop-off blossoms form a bed around each stop rather than a single white pile; crowded stops
+  // also get smaller, dimmer individual blossoms.
+  const pickAnchors: Array<EndpointAnchor | null> = [];
+  const dropAnchors: Array<EndpointAnchor | null> = [];
+  for (const i of idxs) {
+    const a = pt(i, 0), b = pt(i, 1);
+    const p = panel(i);
+    const scale = Math.min(p.hw, p.hh) / 0.92;
+    const bounds = {
+      panel: regions.panelOf[i] ?? 0, scale,
+      minX: p.cx - p.hw * 0.94, maxX: p.cx + p.hw * 0.94,
+      minZ: p.cz - p.hh * 0.94, maxZ: p.cz + p.hh * 0.94,
+    };
+    pickAnchors.push(a ? { ...bounds, x: a[0], z: a[1] } : null);
+    dropAnchors.push(b ? { ...bounds, x: b[0], z: b[1] } : null);
+  }
+  const pickSpread = spreadEndpoints(pickAnchors);
+  const dropSpread = spreadEndpoints(dropAnchors);
+
   const step = Math.max(1, Math.ceil(idxs.length / 150));
   for (let k = 0; k < idxs.length; k += step) {
     const i = idxs[k];
     const t = trips[i];
-    const a = pt(i, 0);
-    const b = pt(i, 1);
+    const a = pickSpread.pts[k];
+    const b = dropSpread.pts[k];
     if (!a || !b) continue;
+    const pickCrowd = hubCrowding(pickSpread.counts[k]);
+    const dropCrowd = hubCrowding(dropSpread.counts[k]);
     const rank = t.fareRank ?? 0;
     const phase = (i * 1.7 + seed * 0.11) % TAU;
     const pts = stemPoints([a[0], 0.012, a[1]], [b[0], 0.012, b[1]], 0.008, 0.028, phase, 7);
-    polyline(lb, pts, 0.35 + 0.2 * rank, 0.2, 0.15 * rank, t.t0);
+    polyline(lb, pts, (0.35 + 0.2 * rank) * dropCrowd.bright, 0.2, 0.15 * rank, t.t0);
     // Two companion strands make the pressed path read as flattened grass rather than a wire.
     const dx = b[0] - a[0], dz = b[1] - a[1];
     const len = Math.hypot(dx, dz) || 1;
     const nx = -dz / len, nz = dx / len;
     for (const side of [-1, 1]) {
-      const off = 0.018;
+      const off = 0.018 * (0.6 + 0.8 * dropCrowd.size);
       const pts2 = stemPoints([a[0] + nx * off * side, 0.01, a[1] + nz * off * side], [b[0] + nx * off * side, 0.01, b[1] + nz * off * side], 0.006, 0.02, phase + side, 6);
-      polyline(lb, pts2, 0.26 + 0.12 * rank, 0.14, 0.1 * rank, t.t0);
+      polyline(lb, pts2, (0.26 + 0.12 * rank) * dropCrowd.bright, 0.14, 0.1 * rank, t.t0);
     }
     // A bud at the pickup and a flower at the drop-off; long rides bloom larger.
     const km = t.km ?? 0;
-    pb.add(a[0], 0.06, a[1], 0.55, 0.2 + 0.3 * rank, t.t0);
-    const flowerR = 0.035 + Math.min(0.07, Math.log1p(km) * 0.018) + 0.025 * rank;
-    bloom(lb, pb, b[0], 0.09 + flowerR * 0.4, b[1], [0.15, 1, 0.1], flowerR, 5, 1, 0.72, 0.35 + 0.55 * rank, t.t0, phase, 0.22);
+    pb.add(a[0], 0.06, a[1], 0.55 * pickCrowd.bright, 0.2 + 0.3 * rank, t.t0);
+    const flowerR = (0.035 + Math.min(0.07, Math.log1p(km) * 0.018) + 0.025 * rank) * dropCrowd.size;
+    bloom(lb, pb, b[0], 0.09 + flowerR * 0.4, b[1], [0.15, 1, 0.1], flowerR, 5, 1, 0.78, 0.35 + 0.55 * rank, t.t0, phase, 0.22);
     if (k < 18) {
       hits.push({ key: i, t: t.t0, a: [a[0], 0.05, a[1]], b: [b[0], 0.1, b[1]], tripIndex: i });
     }
@@ -147,49 +181,84 @@ export function roadBouquet(trips: Trip[], cutoff: number, seed: number): Preset
   const datum = Number.isFinite(tMin) ? tMin : DATUM;
   const rng = mulberry32((seed ^ 0xb09ce7) >>> 0);
 
-  // Line-drawn fluted vase: foot, belly, neck and rolled lip, with vertical flutes and a ribbon.
+  const idxs = includedTrips(trips, cutoff, spatial).sort((a, b) => trips[a].t0 - trips[b].t0);
+  const stride = Math.max(1, Math.ceil(idxs.length / 96));
+  let maxKm = 1;
+  for (const i of idxs) maxKm = Math.max(maxKm, trips[i].km ?? 0);
+
+  // Phase 1K: ROAD BOUQUET becomes a florist's hall, not one vase: six armatures distributed
+  // across the space (each with its own vase, stems, blooms and baby's-breath), sharing the data
+  // round-robin so any zoom level shows a full scene of bouquets.
+  const BOUQUETS = 6;
+  const centres: { x: number; y: number; z: number; s: number; yaw: number; cs: number; sn: number }[] = [];
+  for (let b = 0; b < BOUQUETS; b++) {
+    const gx = (b % 3) - 1;
+    const gz = Math.floor(b / 3) - 0.5;
+    const yaw = rng() * TAU;
+    centres.push({
+      x: gx * 0.72 + (rng() - 0.5) * 0.20,
+      y: -0.08 + (rng() - 0.5) * 0.08,
+      z: gz * 0.86 + (rng() - 0.5) * 0.18,
+      s: 0.54 + 0.14 * rng(),
+      yaw, cs: Math.cos(yaw), sn: Math.sin(yaw),
+    });
+  }
+  const xf = (b: number, x: number, y: number, z: number): Vec3 => {
+    const c = centres[b];
+    return [c.x + (x * c.cs - z * c.sn) * c.s, c.y + y * c.s, c.z + (x * c.sn + z * c.cs) * c.s];
+  };
+
+  // Fluted vase, flutes, rolled lip, ribbon loop and a ground halo for every bouquet.
   const profile: [number, number][] = [
     [0.12, -0.72], [0.19, -0.68], [0.24, -0.55], [0.22, -0.42], [0.13, -0.31], [0.145, -0.24], [0.185, -0.2],
   ];
-  for (let s = 0; s < profile.length - 1; s++) {
-    const [r0, y0] = profile[s], [r1, y1] = profile[s + 1];
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * TAU + 0.4;
-      const ox = Math.cos(a), oz = Math.sin(a) * 0.82;
-      lb.add(ox * r0, y0, oz * r0, ox * r1, y1, oz * r1, 0.58, 0.06, datum);
-    }
-  }
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * TAU, dx = Math.cos(a), dz = Math.sin(a) * 0.82;
+  for (let b = 0; b < BOUQUETS; b++) {
     for (let s = 0; s < profile.length - 1; s++) {
       const [r0, y0] = profile[s], [r1, y1] = profile[s + 1];
-      lb.add(dx * r0, y0, dz * r0, dx * r1, y1, dz * r1, 0.36 + 0.1 * Math.sin(k), 0.12, datum);
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * TAU + 0.4;
+        const ox = Math.cos(a), oz = Math.sin(a) * 0.82;
+        const p0 = xf(b, ox * r0, y0, oz * r0), p1 = xf(b, ox * r1, y1, oz * r1);
+        lb.add(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.50, 0.06, datum);
+      }
     }
-  }
-  for (let s = 0; s <= 28; s++) {
-    const a = (s / 28) * TAU;
-    const x = Math.cos(a) * 0.185, z = Math.sin(a) * 0.152;
-    lb.add(x, -0.2, z, Math.cos(a + 0.12) * 0.185, -0.165, Math.sin(a + 0.12) * 0.152, 0.44, 0.1, datum);
-  }
-  // A soft ribbon loop tied around the neck.
-  for (const side of [-1, 1]) {
-    const pts: Vec3[] = [];
-    for (let s = 0; s <= 8; s++) {
-      const f = s / 8;
-      pts.push([side * (0.12 + 0.24 * f), -0.26 - 0.12 * Math.sin(Math.PI * f) - 0.06 * f, 0.04 * side + 0.06 * Math.sin(f * 4)]);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * TAU, dx = Math.cos(a), dz = Math.sin(a) * 0.82;
+      for (let s = 0; s < profile.length - 1; s++) {
+        const [r0, y0] = profile[s], [r1, y1] = profile[s + 1];
+        const p0 = xf(b, dx * r0, y0, dz * r0), p1 = xf(b, dx * r1, y1, dz * r1);
+        lb.add(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.30 + 0.09 * Math.sin(k), 0.12, datum);
+      }
     }
-    polyline(lb, pts, 0.34, 0.2, 0.12, datum);
+    for (let s = 0; s <= 24; s++) {
+      const a = (s / 24) * TAU;
+      const p0 = xf(b, Math.cos(a) * 0.185, -0.2, Math.sin(a) * 0.152);
+      const p1 = xf(b, Math.cos(a + 0.14) * 0.185, -0.165, Math.sin(a + 0.14) * 0.152);
+      lb.add(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.36, 0.1, datum);
+    }
+    for (const side of [-1, 1]) {
+      const pts: Vec3[] = [];
+      for (let s = 0; s <= 8; s++) {
+        const f = s / 8;
+        pts.push(xf(b, side * (0.12 + 0.24 * f), -0.26 - 0.12 * Math.sin(Math.PI * f) - 0.06 * f, 0.04 * side + 0.06 * Math.sin(f * 4)));
+      }
+      polyline(lb, pts, 0.28, 0.18, 0.10, datum);
+    }
+    // Ground halo anchors each armature in the space.
+    for (let s = 0; s <= 26; s++) {
+      const a0 = (s / 26) * TAU, a1 = ((s + 1) / 26) * TAU;
+      const p0 = xf(b, Math.cos(a0) * 0.34, -0.725, Math.sin(a0) * 0.34);
+      const p1 = xf(b, Math.cos(a1) * 0.34, -0.725, Math.sin(a1) * 0.34);
+      lb.add(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.14, 0.04, datum);
+    }
   }
 
-  const idxs = includedTrips(trips, cutoff, spatial).sort((a, b) => trips[a].t0 - trips[b].t0);
-  const stride = Math.max(1, Math.ceil(idxs.length / 86));
-  let maxKm = 1;
-  for (const i of idxs) maxKm = Math.max(maxKm, trips[i].km ?? 0);
   const golden = 2.399963229728653;
   let drawn = 0;
   for (let k = 0; k < idxs.length; k += stride) {
     const i = idxs[k];
     const t = trips[i];
+    const b = drawn % BOUQUETS;
     const rank = t.fareRank ?? 0;
     const kmN = Math.max(0, Math.min(1, (t.km ?? 0) / maxKm));
     // Route bearing steers the bloom around the vase; golden spacing stops bunches lining up.
@@ -197,40 +266,44 @@ export function roadBouquet(trips: Trip[], cutoff: number, seed: number): Preset
     const a = bearing * 0.55 + drawn * golden + rng() * 0.5;
     const reach = 0.3 + 0.64 * Math.sqrt(kmN) + 0.12 * rng();
     const lift = 0.52 + 0.38 * kmN + 0.14 * rank;
-    const tip: Vec3 = [Math.cos(a) * reach, -0.06 + lift * (0.72 + 0.28 * Math.abs(Math.sin(a * 1.7 + drawn))), Math.sin(a) * reach * 0.82];
-    const start: Vec3 = [Math.cos(a) * 0.1, -0.27, Math.sin(a) * 0.08];
-    const stem = stemPoints(start, tip, 0.2 + 0.2 * kmN, 0.1, drawn * 1.3 + seed, 10);
-    const bright = 0.46 + 0.28 * rank;
+    const tipL: Vec3 = [Math.cos(a) * reach, -0.06 + lift * (0.72 + 0.28 * Math.abs(Math.sin(a * 1.7 + drawn))), Math.sin(a) * reach * 0.82];
+    const startL: Vec3 = [Math.cos(a) * 0.1, -0.27, Math.sin(a) * 0.08];
+    const stem = stemPoints(startL, tipL, 0.2 + 0.2 * kmN, 0.1, drawn * 1.3 + seed, 10).map((p) => xf(b, p[0], p[1], p[2]));
+    const tip = xf(b, tipL[0], tipL[1], tipL[2]);
+    const start = xf(b, startL[0], startL[1], startL[2]);
+    const bright = 0.44 + 0.26 * rank;
     polyline(lb, stem, bright, bright * 0.72, rank > 0.84 ? 0.9 : 0.18, t.t0);
-    leavesAlong(lb, stem, 3 + Math.round(kmN * 2), 0.075 + 0.035 * kmN, bright * 0.82, rank > 0.84 ? 0.4 : 0.16, t.t0, seed + i, 0.22, 0.9);
-    const radius = 0.072 + 0.085 * rank + 0.03 * kmN;
-    bloom(lb, pb, tip[0], tip[1] + 0.025, tip[2], vNorm([tip[0], 0.55 + 0.4 * kmN, tip[2]]), radius, 6 + Math.round(rank * 3), 2, 0.56 + 0.32 * rank, rank > 0.8 ? 0.9 : 0.28, t.t0, drawn * 0.7 + seed, 0.3, true);
-    if (kmN > 0.68) seedHead(lb, pb, tip[0], tip[1] + 0.18, tip[2], radius * 0.7, 10, 0.36 + 0.24 * rank, 0.3, t.t0, mulberry32((seed + i * 17) >>> 0), false);
-    // Small bud on a side shoot for volume between the main blooms.
+    leavesAlong(lb, stem, 3 + Math.round(kmN * 2), 0.060 + 0.030 * kmN, bright * 0.82, rank > 0.84 ? 0.4 : 0.16, t.t0, seed + i, 0.22, 0.9);
+    const radius = (0.072 + 0.085 * rank + 0.03 * kmN) * 0.86;
+    bloom(lb, pb, tip[0], tip[1] + 0.025, tip[2], vNorm([tip[0] - centres[b].x, 0.55 + 0.4 * kmN, tip[2] - centres[b].z]), radius, 6 + Math.round(rank * 3), 2, 0.56 + 0.32 * rank, rank > 0.8 ? 0.9 : 0.28, t.t0, drawn * 0.7 + seed, 0.3, true);
+    if (kmN > 0.68) seedHead(lb, pb, tip[0], tip[1] + 0.16, tip[2], radius * 0.7, 10, 0.36 + 0.24 * rank, 0.3, t.t0, mulberry32((seed + i * 17) >>> 0), false);
     if (drawn % 2 === 0) {
       const sf = stem[Math.floor(stem.length * 0.55)];
       const sideA = a + 1.3 + rng();
-      const bud: Vec3 = [sf[0] + Math.cos(sideA) * 0.13, sf[1] + 0.12 + 0.1 * rng(), sf[2] + Math.sin(sideA) * 0.11];
+      const bud: Vec3 = [sf[0] + Math.cos(sideA) * 0.09, sf[1] + 0.09 + 0.08 * rng(), sf[2] + Math.sin(sideA) * 0.08];
       lb.add(sf[0], sf[1], sf[2], bud[0], bud[1], bud[2], bright * 0.72, 0.2, t.t0);
-      bloom(lb, pb, bud[0], bud[1], bud[2], vNorm([bud[0], 0.6, bud[2]]), radius * 0.46, 5, 1, 0.44 + 0.28 * rank, 0.2, t.t0, drawn + seed, 0.25, false);
+      bloom(lb, pb, bud[0], bud[1], bud[2], vNorm([bud[0] - centres[b].x, 0.6, bud[2] - centres[b].z]), radius * 0.46, 5, 1, 0.44 + 0.28 * rank, 0.2, t.t0, drawn + seed, 0.25, false);
     }
-    if (k < 26) hits.push({ key: i, t: t.t0, a: start, b: tip, tripIndex: i });
+    if (hits.length < 30) hits.push({ key: i, t: t.t0, a: start, b: tip, tripIndex: i });
     drawn++;
   }
-  // Baby's-breath constellation behind the main stems: small bright buds on hairline arcs.
-  for (let k = 0; k < 38; k++) {
-    const a = rng() * TAU;
-    const rad = 0.35 + 0.62 * rng();
-    const x = Math.cos(a) * rad, z = Math.sin(a) * rad * 0.82;
-    const y = 0.05 + 0.78 * rng();
-    lb.add(x * 0.8, y - 0.08, z * 0.8, x, y, z, 0.16 + 0.1 * rng(), 0.08, datum);
-    pb.add(x, y, z, 0.4 + 0.26 * rng(), 0.14, datum);
-    bloom(lb, pb, x, y, z, vNorm([x, 0.4, z]), 0.022 + 0.018 * rng(), 5, 1, 0.38 + 0.2 * rng(), 0.16, datum, k, 0.16, false);
+  // Baby's-breath constellations woven around every bouquet.
+  for (let b = 0; b < BOUQUETS; b++) {
+    for (let k = 0; k < 10; k++) {
+      const a = rng() * TAU;
+      const rad = 0.30 + 0.52 * rng();
+      const lx = Math.cos(a) * rad, lz = Math.sin(a) * rad * 0.82;
+      const ly = 0.05 + 0.72 * rng();
+      const p = xf(b, lx, ly, lz), p0 = xf(b, lx * 0.8, ly - 0.08, lz * 0.8);
+      lb.add(p0[0], p0[1], p0[2], p[0], p[1], p[2], 0.15 + 0.09 * rng(), 0.08, datum);
+      pb.add(p[0], p[1], p[2], 0.38 + 0.24 * rng(), 0.14, datum);
+      bloom(lb, pb, p[0], p[1], p[2], vNorm([p[0] - centres[b].x, 0.4, p[2] - centres[b].z]), 0.018 + 0.016 * rng(), 5, 1, 0.36 + 0.18 * rng(), 0.16, datum, k + b * 3, 0.16, false);
+    }
   }
   return {
     points: pb.build(), lines: lb.build(),
-    bounds: { min: [-1.22, -0.82, -1.22], max: [1.22, 1.22, 1.22] },
-    camera: { azimuthDeg: 22, polarDeg: 64, distanceMul: 1.9 }, aggregate: false, hits,
+    bounds: { min: [-1.50, -0.68, -1.28], max: [1.50, 0.88, 1.28] },
+    camera: { azimuthDeg: 22, polarDeg: 57, distanceMul: 1.58 }, aggregate: false, hits,
   };
 }
 

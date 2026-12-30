@@ -12,12 +12,17 @@ export interface ArtMeta {
   legend: string;
   /** Default camera of the art form's scene (keep in sync with the builders; arttypes.test.ts checks). */
   camera: { azimuthDeg: number; polarDeg: number; distanceMul: number };
+  /** Phase-1 register (docs/2026-12-29-phase1-registers-design.md §2). Absent = legacy GROWTH. */
+  register?: 'signal' | 'growth' | 'place';
+  /** Phase-1 post material (see render/post/shaders.ts). Absent = default (no post). */
+  material?: 'bloom' | 'volume' | 'field' | 'line' | 'macro' | 'world';
 }
 
 const CAM = (azimuthDeg: number, polarDeg: number, distanceMul: number): ArtMeta['camera'] => ({ azimuthDeg, polarDeg, distanceMul });
 
 export const ART_META: Record<PresetId, readonly ArtMeta[]> = {
   roads: [
+    { id: 'bloomChandelier', name: 'CHANDELIER', legend: "a suspended mobile of rings · one bloom hangs from each ride, petals = hour and fare", camera: CAM(22, 62, 1.9) },
     { id: 'rootwork', name: 'ROOTWORK', legend: "each vine = one ride · flowers = drop-offs sized by distance and fare · roots = pickups", camera: CAM(18, 58, 1.72 * 0.86) },
     { id: 'vine', name: 'VINE', legend: "each climbing vine = one ride · height = distance and fare rank · bells = arrivals", camera: CAM(22, 64, 1.8 * 0.98) },
     { id: 'mycelium', name: 'MYCELIUM', legend: "each root web = one ride grown across the ground · bright tips = drop-offs", camera: CAM(32, 26, 1.62 * 0.8) },
@@ -27,9 +32,11 @@ export const ART_META: Record<PresetId, readonly ArtMeta[]> = {
     { id: 'fieldnotes', name: 'FIELDNOTES', legend: "each filament = one ride on a dandelion clock of type · its tiny km numeral sits at the seed tip · hours swap in on beats", camera: CAM(24, 55, 1.7 * 0.72) },
     { id: 'specimen', name: 'SPECIMEN', legend: "a three-dimensional protea of type · petals radiate over the whole sphere, each carrying fare numerals and an hour · leaves and roots turn around the stem", camera: CAM(26, 60, 1.86 * 0.68) },
     { id: 'grassway', name: 'GRASSWAY', legend: "each blade = the field · pressed paths = your routes · flowers = drop-offs sized by distance and fare · roots = pickups", camera: CAM(26, 62, 1.9 * 0.9) },
-    { id: 'roadbouquet', name: 'ROAD BOUQUET', legend: "a florist vase holding one route per stem · bloom = the arrival sized by fare · seed heads = long rides", camera: CAM(18, 66, 1.9 * 1.02) },
+    { id: 'roadbouquet', name: 'ROAD BOUQUET', legend: "six florist vases holding one route per stem · bloom = the arrival sized by fare · seed heads = long rides", camera: CAM(22, 57, 1.58 * 1.02) },
+    { id: 'luminousField', name: 'BLOOM CORRIDOR', legend: "a corridor of geometric flowers, each bloom chosen and spaced by your rides", camera: CAM(0, 60, 1.8), register: 'signal', material: 'world' },
   ],
   city: [
+    { id: 'glasshouseDome', name: 'GLASSHOUSE', legend: "a ribbed wireframe dome over a bed of geometric flowers · each bloom = a ride", camera: CAM(30, 58, 1.95) },
     { id: 'canopy', name: 'CANOPY', legend: "each tree = a pickup place, height = rides · flowers = arrivals · mushrooms = drop-offs only · pollen trails = every ride", camera: CAM(26, 60, 1.82 * 0.88) },
     { id: 'greenhouse', name: 'GREENHOUSE', legend: "a ribbed glass dome over each city · each plant = a pickup place, flower size = rides · hanging bells = drop-offs", camera: CAM(34, 62, 1.88 * 0.76) },
     { id: 'meadow', name: 'MEADOW', legend: "a low field of oversized daisies · each daisy = a pickup place, size = rides · small buds = drop-offs", camera: CAM(16, 66, 1.72 * 0.82) },
@@ -39,8 +46,10 @@ export const ART_META: Record<PresetId, readonly ArtMeta[]> = {
     { id: 'pollen', name: 'POLLEN', legend: "each pickup place is an allium of type · one fine filament per digit of its rides · the heart writes its count, km swaps in on beats", camera: CAM(28, 58, 1.82 * 0.68) },
     { id: 'bloomdates', name: 'BLOOMDATES', legend: "each column = one ride time (HHMM) · fares swap in on beats · hanging by drop-off", camera: CAM(24, 60, 1.85 * 0.74) },
     { id: 'cityinbloom', name: 'CITY IN BLOOM', legend: "each block = a pickup or drop-off cluster · height = rides · roof flowers = arrivals · city names = the places", camera: CAM(36, 60, 2.15 * 0.72) },
+    { id: 'weatherDelta', name: 'PARTICLE OCEAN', legend: "a 3D bloom-field of flowers and symbols drifting like plankton; orbit it", camera: CAM(12, 68, 1.95), register: 'growth' },
   ],
   compass: [
+    { id: 'signalGarden', name: 'SIGNAL GARDEN', legend: "a spherical array of flower receivers · each rosette = a ride, facing outward", camera: CAM(26, 50, 1.95) },
     { id: 'heliotrope', name: 'HELIOTROPE', legend: "each petal = one ride · bearing = direction, hour = lift · length = km · core = seed head", camera: CAM(20, 46, 1.86 * 0.76) },
     { id: 'dandelion', name: 'DANDELION', legend: "one floating dandelion clock · each filament = one ride, bearing twists its angle, km its length", camera: CAM(24, 58, 1.8 * 0.84) },
     { id: 'tendril', name: 'TENDRIL', legend: "a climbing trellis · each curling tendril = one ride, bearing starts its coil, km and fare reach · bells = arrivals", camera: CAM(14, 68, 1.86 * 0.84) },
@@ -61,6 +70,7 @@ export const ART_META: Record<PresetId, readonly ArtMeta[]> = {
     { id: 'chronobloom', name: 'CHRONOBLOOM', legend: "24 hour numerals climb a double helix · weekday values bud between the rails · counts swap in on beats", camera: CAM(30, 50, 1.86 * 0.86) },
   ],
   odo: [
+    { id: 'seedOrbit', name: 'SEED ORBIT', legend: "a central bloom ringed by tilted orbits of seed pods · each pod = a ride", camera: CAM(24, 44, 1.9) },
     { id: 'rings', name: 'RINGS', legend: "each ring = one ride · ring width = distance · outer edge = total so far · glowing bloom = longest ride", camera: CAM(26, 40, 1.72 * 0.9) },
     { id: 'vinegrowth', name: 'VINEGROWTH', legend: "cumulative distance climbs one flowering helix · each leaf = one ride · bells mark milestones", camera: CAM(30, 48, 1.78 * 0.86) },
     { id: 'fiddlehead', name: 'FIDDLEHEAD', legend: "cumulative distance unwinds a single fern spiral · leaflets = rides · outer bloom = current total", camera: CAM(20, 48, 1.7 * 0.86) },
@@ -71,7 +81,7 @@ export const ART_META: Record<PresetId, readonly ArtMeta[]> = {
     { id: 'herbarium', name: 'HERBARIUM', legend: "a circular hanging rack of specimen tags · each ride stacks its hour over its fare and km · wire rings, threads and pressed flowers wrap the full space", camera: CAM(24, 60, 1.92 * 0.82) },
   ],
   receipt: [
-    { id: 'fieldlog', name: 'FIELD LOG', legend: "one line = one specimen record · printed in time order", camera: CAM(0, 84, 2.6 * 0.72) },
+    { id: 'fieldlog', name: 'FIELD LOG', legend: "one line = one specimen record · printed in time order", camera: CAM(0, 90, 2.6 * 0.72) },
   ],
 };
 

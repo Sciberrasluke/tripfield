@@ -44,18 +44,21 @@ const FILL: Record<string, number> = {
   /* ROOTS */
   rootwork: 0.86, vine: 0.98, mycelium: 0.8, fern: 0.78, seedfall: 0.8, lily: 0.78,
   fieldnotes: 0.72, specimen: 0.68, grassway: 0.9, roadbouquet: 1.02,
+  volumetricBloom: 1, bloomChandelier: 1,
   /* CANOPY */
   canopy: 0.88, greenhouse: 0.76, meadow: 0.82, mushroom: 0.78, liana: 0.82, reef: 0.74,
-  pollen: 0.68, bloomdates: 0.74, cityinbloom: 0.72,
+  pollen: 0.68, bloomdates: 0.74, cityinbloom: 0.72, glasshouseDome: 1,
   /* HELIOTROPE */
   heliotrope: 0.76, dandelion: 0.84, tendril: 0.84, lotus: 0.74, fernrose: 0.82,
   seedmobile: 0.78, bearings: 0.86, polaris: 0.86,
+  flock: 1, signalGarden: 1,
   /* BLOOMCLOCK */
   bloomclock: 0.74, phyllotaxis: 0.86, circadian: 0.84, reedbed: 0.82, tidepool: 0.82,
   clockvine: 0.82, phenology: 0.88, chronobloom: 0.86,
   /* RINGS */
   rings: 0.9, vinegrowth: 0.86, fiddlehead: 0.86, seedpods: 0.7, riverbend: 0.72,
   rootspiral: 0.84, ringcount: 0.78, herbarium: 0.82,
+  weatherDelta: 1, seedOrbit: 1,
   /* FIELD LOG */
   fieldlog: 0.72,
 };
@@ -69,7 +72,7 @@ const ANGLE: Record<string, { az?: number; pol?: number }> = {
   seedfall: { az: 30, pol: 40 },
   lily: { az: 22, pol: 56 },
   grassway: { az: 26, pol: 62 },
-  roadbouquet: { az: 18, pol: 66 },
+  roadbouquet: { az: 22, pol: 57 },
   canopy: { az: 26, pol: 60 },
   greenhouse: { az: 34, pol: 62 },
   meadow: { az: 16, pol: 66 },
@@ -103,7 +106,15 @@ const ANGLE: Record<string, { az?: number; pol?: number }> = {
   rootspiral: { az: 30, pol: 44 },
   ringcount: { az: 24, pol: 52 },
   herbarium: { az: 24, pol: 60 },
-  fieldlog: { az: 0, pol: 84 },
+  fieldlog: { az: 0, pol: 90 },
+  /* Phase-1 GROWTH forms keep their authored cameras (must match ART_META). */
+  volumetricBloom: { az: 20, pol: 52 },
+  weatherDelta: { az: 12, pol: 68 },
+  flock: { az: 24, pol: 56 },
+  bloomChandelier: { az: 22, pol: 62 },
+  glasshouseDome: { az: 30, pol: 58 },
+  signalGarden: { az: 26, pol: 50 },
+  seedOrbit: { az: 24, pol: 44 },
 };
 
 interface Volume {
@@ -250,6 +261,11 @@ function addFlecks(lb: LineBuilder, v: Volume, rng: () => number, n: number): vo
 
 /** Apply ambient 3D fillers and the per-form screen-fill camera. Mutates and returns the scene. */
 export function decorateScene(preset: PresetId, id: string, scene: PresetScene, seed: number): PresetScene {
+  // Phase-1B world forms are full-screen shaders: no ambience geometry and no camera fill.
+  if (scene.world) return scene;
+  // Phase-1 SIGNAL and PLACE mark forms are not gardens either: no pollen/petals/orbits fillers,
+  // and their authored camera is used as-is (so it matches ART_META and the poster-test framing).
+  if (scene.register === 'signal' || scene.register === 'place') return scene;
   const hash = hashStr(id) ^ (seed >>> 0);
   const rng = mulberry32((hash ^ 0x7f4a7c15) >>> 0);
   const v = volumeOf(scene);
