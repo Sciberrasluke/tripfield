@@ -154,7 +154,8 @@ test('COMPASS is a 3D rose: drag orbits it, wheel zooms it; fixed camera changes
   page.on('pageerror', (e) => errors.push(e.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await loadPiece(page);
-  await page.click('[data-preset="compass"]');
+  await page.click('[data-preset="receipt"]');
+  await page.click('[data-preset="roads"]');
   await expect(page.locator('#legend')).not.toBeEmpty();
   await page.waitForTimeout(250);
   const gl0 = await glPng(page);
@@ -302,12 +303,8 @@ test('tilt: granted + sensor event turns Tilt on, survives a preset switch, and 
 
   // Tilt stays on across every preset switch.
   for (const [id, name] of [
-    ['city', 'CANOPY'],
-    ['compass', 'HELIOTROPE'],
-    ['clock', 'BLOOMCLOCK'],
-    ['odo', 'RINGS'],
     ['receipt', 'FIELD LOG'],
-    ['roads', 'ROOTS'],
+    ['roads', 'ART'],
   ] as const) {
     await page.click(`[data-preset="${id}"]`);
     await expect(page.locator('#legend')).not.toBeEmpty();

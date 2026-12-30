@@ -26,7 +26,7 @@ import type { StoryExportPhase, StoryExportResult, StoryOverlay, StorySegment } 
 import { STORY_SEC, storyVideoReady, type StoryDuration } from '../render/storyConfig';
 import { DEFAULT_IMAGE_RATIO, type ImageRatio } from '../render/imageConfig';
 import { drawOverlay, type ActiveMark } from '../render/overlay';
-import { PRESET_ORDER, PRESETS } from '../render/presetCatalog';
+import { PRESETS } from '../render/presetCatalog';
 import { createQualityController } from '../render/quality';
 import { easeInOutCubic } from '../render/replay';
 import { smoothShift, shiftSettled, type Shift } from '../render/response';
@@ -471,20 +471,31 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   function toggleUi(): void {
     applyUiOpen(!uiOpen);
   }
+  function viewModes(s: AppState): PresetId[] {
+    const avail = getMeta(s.trips).available;
+    const art = avail.roads || avail.city || avail.compass || avail.clock || avail.odo;
+    const modes: PresetId[] = [];
+    if (art) modes.push('roads');
+    if (avail.receipt) modes.push('receipt');
+    return modes;
+  }
+  function activeMode(s: AppState): PresetId {
+    return s.presetId === 'receipt' ? 'receipt' : 'roads';
+  }
   function stepPreset(dir: 1 | -1): void {
     const s = store.get();
     if (s.phase !== 'piece') return;
-    const avail = getMeta(s.trips).available;
-    const list = PRESET_ORDER.filter((id) => avail[id]);
+    const list = viewModes(s);
     if (list.length < 2) return;
-    const idx = list.indexOf(s.presetId);
+    const cur = activeMode(s);
+    const idx = list.indexOf(cur);
     const next = list[(idx + dir + list.length) % list.length];
-    if (next !== s.presetId) { noteContact(); onPreset(next); }
+    if (next !== cur) { noteContact(); onPreset(next); }
   }
   function updateArtNav(): void {
     const s = store.get();
     if (s.phase !== 'piece') { artNav.hide(); return; }
-    const list = PRESET_ORDER.filter((id) => getMeta(s.trips).available[id]);
+    const list = viewModes(s);
     artNav.show();
     artNav.update(list.length > 1);
   }
@@ -1332,6 +1343,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
         paintStyleChrome(frame.style);
         audio.setPreset(currentPresetId);
       }
+      updateRail(s);
     }
     // Prebuild the next act's geometry outside the animation frame once this act is past halfway.
     if (!reduced && s.sheet === null && frame.incomingAct === null && frame.progress > 0.5) {
@@ -1392,8 +1404,17 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
   function onPreset(id: PresetId): void {
     const s = store.get();
     if (s.phase !== 'piece') return;
-    if (s.presetId === id) return;
-    if (!getMeta(s.trips).available[id]) return;
+    const av = getMeta(s.trips).available;
+    let target = id;
+    // The Art chip is a unified reel across all five art chapters; if its base chapter (roads) is
+    // unavailable on this export, enter Art through any other available art chapter.
+    if (id === 'roads' && !av.roads) {
+      const alt = (['roads', 'city', 'compass', 'clock', 'odo'] as const).find((p) => av[p]);
+      if (!alt) return;
+      target = alt;
+    }
+    if (s.presetId === target) return;
+    if (!av[target]) return;
     noteContact();
     if (fallbackNotice) {
       // A manual view choice supersedes the timeframe fallback explanation.
@@ -1402,8 +1423,8 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
       refreshNotice();
     }
     try {
-      store.dispatch({ type: 'SET_PRESET', id });
-      audio.setPreset(id);
+      store.dispatch({ type: 'SET_PRESET', id: target });
+      audio.setPreset(target);
     } catch {
       store.dispatch({ type: 'FAILED', kind: 'render' });
     }
@@ -1998,7 +2019,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
 
     if (s.phase === 'piece') {
       const stripMeta = getMeta(s.trips);
-      boot.setStripState('piece', `${COPY.strip.prefix} ${CHIP_NAMES[s.presetId]}`, stripMeta.tMin, stripMeta.tMax);
+      boot.setStripState('piece', `${COPY.strip.prefix} ${s.presetId === 'receipt' ? CHIP_NAMES.receipt : CHIP_NAMES.roads}`, stripMeta.tMin, stripMeta.tMax);
       boot.setBusy(false);
       boot.setError(null);
     } else {
@@ -2267,6 +2288,7 @@ function startAppWith(app: HTMLElement, shared: SharedState | null, sharedDamage
         }
       }
     }
+    updateRail(s);
   }
 
   // ---- audio-reactive beat style shifts: notes/braams flip palette/glyph/texture on accents ----

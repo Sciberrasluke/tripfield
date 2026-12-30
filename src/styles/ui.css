@@ -368,7 +368,7 @@
 .hint.is-on{opacity:1;transform:translate3d(0,0,0);}
 
 @media (max-width:359px){
-  .chip{gap:6px;font-size:9px;letter-spacing:.05em;padding:0 6px;min-height:44px;}
+  .chip{gap:5px;font-size:10px;letter-spacing:.03em;padding:0 5px;min-height:44px;}
   .rail-controls{gap:6px;}
   .sound-btn{padding:0 8px;gap:6px;}
 }

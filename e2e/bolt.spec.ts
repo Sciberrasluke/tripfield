@@ -6,7 +6,7 @@ async function openUi(page: Page): Promise<void> {
   await expect(page.locator('#rail')).toHaveCSS('opacity', '1');
 }
 
-test('a Bolt rider export ZIP loads a complete artwork with all six views', async ({ page }) => {
+test('a Bolt rider export ZIP loads a complete artwork with both view modes', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -17,10 +17,10 @@ test('a Bolt rider export ZIP loads a complete artwork with all six views', asyn
   await expect(page.locator('#piece')).toHaveClass(/is-on/);
   await openUi(page);
   await expect(page.locator('#legend')).not.toBeEmpty();
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ROOTS');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#notice-text')).toContainText('Distances estimated from pickup and drop-off coordinates');
   await expect(page.locator('#notice-text')).toContainText('1 ride without fare');
-  for (const id of ['city', 'compass', 'clock', 'odo', 'receipt', 'roads']) {
+  for (const id of ['receipt', 'roads']) {
     await page.click(`[data-preset="${id}"]`);
     await expect(page.locator('#legend')).not.toBeEmpty();
   }

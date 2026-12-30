@@ -272,5 +272,5 @@ export const COPY = {
 } as const;
 
 export const CHIP_NAMES: Record<string, string> = {
-  roads: 'ROOTS', city: 'CANOPY', compass: 'HELIOTROPE', clock: 'BLOOMCLOCK', odo: 'RINGS', receipt: 'FIELD LOG',
+  roads: 'ART', city: 'CANOPY', compass: 'HELIOTROPE', clock: 'BLOOMCLOCK', odo: 'RINGS', receipt: 'FIELD LOG',
 };

@@ -51,7 +51,7 @@ const WIDE_CSV = ((): string => {
 })();
 
 /**
- * Older ride has full coordinates, so the full export opens on ROOTS. The only ride inside
+ * Older ride has full coordinates, so the full export opens in Art. The only ride inside
  * the last 6 months has dates only, so that view is unavailable in the subset.
  */
 const FALLBACK_CSV = [
@@ -96,7 +96,7 @@ test('More timeframe switches All -> 6m -> 1y -> All with live counts, range, fo
   await expect(page.locator('#timeframe-1y')).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('#timeframe-6m')).toHaveAttribute('aria-checked', 'false');
   await expect(page.locator('#timeframe-summary')).toHaveText('8 rides · 2022.01 – 2024.08');
-  await expect(page.locator('#timeframe-insight')).toContainText('ROOTS · LONGEST UBER RIDE · 42.0 KM');
+  await expect(page.locator('#timeframe-insight')).toContainText('ART · LONGEST UBER RIDE · 42.0 KM');
   await expect(page.locator('#app')).toHaveAttribute('data-active-timeframe', 'all');
 
   await page.click('#timeframe-6m');
@@ -105,7 +105,7 @@ test('More timeframe switches All -> 6m -> 1y -> All with live counts, range, fo
   await expect(page.locator('#timeframe-6m')).toBeFocused();
   await expect(page.locator('#sheet')).toBeVisible();
   await expect(page.locator('#timeframe-summary')).toHaveText('3 of 8 rides · 2024.03 – 2024.08');
-  await expect(page.locator('#timeframe-insight')).toContainText('ROOTS · LONGEST UBER RIDE · 9.0 KM');
+  await expect(page.locator('#timeframe-insight')).toContainText('ART · LONGEST UBER RIDE · 9.0 KM');
   await expect(page.locator('#app')).toHaveAttribute('data-active-timeframe', '6m');
   await expect(page.locator('#piece')).toHaveAttribute('data-active-timeframe', '6m');
   await expect(page.locator('#stripRange')).toHaveText('2024.03.10 – 2024.08.31');
@@ -117,7 +117,7 @@ test('More timeframe switches All -> 6m -> 1y -> All with live counts, range, fo
   await expect(page.locator('#timeframe-1y')).toBeFocused();
   await expect(page.locator('#sheet')).toBeVisible();
   await expect(page.locator('#timeframe-summary')).toHaveText('4 of 8 rides · 2023.10 – 2024.08');
-  await expect(page.locator('#timeframe-insight')).toContainText('ROOTS · LONGEST UBER RIDE · 9.0 KM');
+  await expect(page.locator('#timeframe-insight')).toContainText('ART · LONGEST UBER RIDE · 9.0 KM');
   await expect(page.locator('#stripRange')).toHaveText('2023.10.12 – 2024.08.31');
 
   // Back to All time is lossless.
@@ -125,7 +125,7 @@ test('More timeframe switches All -> 6m -> 1y -> All with live counts, range, fo
   await expect(page.locator('#timeframe-all')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#timeframe-all')).toBeFocused();
   await expect(page.locator('#timeframe-summary')).toHaveText('8 rides · 2022.01 – 2024.08');
-  await expect(page.locator('#timeframe-insight')).toContainText('ROOTS · LONGEST UBER RIDE · 42.0 KM');
+  await expect(page.locator('#timeframe-insight')).toContainText('ART · LONGEST UBER RIDE · 42.0 KM');
   await expect(page.locator('#stripRange')).toHaveText('2022.01.10 – 2024.08.31');
 
   // Arrow keys follow the radiogroup pattern and activate the next range.
@@ -175,7 +175,7 @@ test('unavailable view falls back to the first available view with a notice', as
   await openUi(page);
   await expect(page.locator('#timeframe-all')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#timeframe-summary')).toHaveText('2 rides · 2023.05 – 2024.08');
-  await expect(page.locator('#timeframe-insight')).toContainText('ROOTS · ');
+  await expect(page.locator('#timeframe-insight')).toContainText('ART · ');
 
   await page.click('#timeframe-6m');
   await expect(page.locator('#timeframe-6m')).toHaveAttribute('aria-checked', 'true');
@@ -187,12 +187,12 @@ test('unavailable view falls back to the first available view with a notice', as
   await expect(page.locator('[data-preset="receipt"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-preset="roads"]')).toBeDisabled();
   // The explanation is visible inside the open sheet; the top-layer notice waits until close.
-  await expect(page.locator('#timeframe-fallback')).toContainText('ROOTS is not available in this timeframe. Showing FIELD LOG.');
+  await expect(page.locator('#timeframe-fallback')).toContainText('ART is not available in this timeframe. Showing FIELD LOG.');
   await expect(page.locator('#notice')).toBeHidden();
 
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).not.toBeVisible();
-  await expect(page.locator('#notice-text')).toContainText('ROOTS is not available in this timeframe. Showing FIELD LOG.');
+  await expect(page.locator('#notice-text')).toContainText('ART is not available in this timeframe. Showing FIELD LOG.');
   await expect(page.locator('#app')).toHaveClass(/is-playing/);
 
   // Returning to All time restores the view the range had hidden.

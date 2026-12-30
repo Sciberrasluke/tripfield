@@ -43,7 +43,7 @@ test('uploading plays itself: live movement label, moving artwork, no play/scrub
   await uploadFixture(page);
 
   await expect(page.locator('#legend')).not.toBeEmpty();
-  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ROOTS');
+  await expect(page.locator('#strip')).toContainText('TRIPFIELD // ART');
   await expect(page.locator('#strip')).not.toContainText('LOCAL');
   await expect(page.locator('#stripRange')).toHaveText(/^\d{4}\.\d{2}\.\d{2} – \d{4}\.\d{2}\.\d{2}$/);
   await expect(page.locator('[data-preset="roads"]')).toHaveAttribute('aria-pressed', 'true');
@@ -108,7 +108,7 @@ test('a direct lifetime trips CSV is accepted without a zip', async ({ page }) =
   await expect(page.locator('#piece')).toHaveClass(/is-on/);
   await openUi(page);
   await expect(page.locator('#legend')).not.toBeEmpty();
-  await expect(page.locator('#strip')).toContainText('ROOTS');
+  await expect(page.locator('#strip')).toContainText('ART');
 });
 
 test('320px wide keeps every element on screen with no horizontal overflow', async ({ page }) => {
