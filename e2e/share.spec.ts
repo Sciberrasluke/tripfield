@@ -108,7 +108,9 @@ test('More -> Share hands the 15 s 9:16 story video to the native share sheet (n
 });
 
 test('Share falls back to saving the story MP4 when the browser has no Web Share API', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Unified Art can start on heavier forms than the old fixed ROOTS act; a headless 15 s 9:16
+  // story encode can run past 90 s under CI load, so allow the same budget as the Web Share test.
+  test.setTimeout(300_000);
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
@@ -117,7 +119,7 @@ test('Share falls back to saving the story MP4 when the browser has no Web Share
   await page.click('#more');
   await expect(page.locator('#share-app')).toBeEnabled();
   const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: 90_000 }),
+    page.waitForEvent('download', { timeout: 240_000 }),
     page.click('#share-app'),
   ]);
   expect(download.suggestedFilename()).toMatch(/^tripfield-roads-story-9x16-15s-[a-z0-9]+\.(mp4|webm)$/);
